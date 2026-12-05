@@ -1,0 +1,53 @@
+sequenceDiagram
+    autonumber
+    actor U as 用户
+    participant W as WebView UI (index.html/app.js)
+    participant A as JsApi (api.py)
+    participant S as BomStudioService (pipeline.py)
+    participant F as FormatDetector
+    participant R as SheetReader
+    participant M as MergedResolver
+    participant C as ColumnInferencer
+    participant SG as SideSegmenter
+    participant RD as RefDesSet (refdes.py)
+    participant AL as AltLinker
+    participant RN as Renumberer
+    participant CE as ConstraintEngine
+    participant BW as BomWriter
+
+    U->>W: 拖入/选择 xls|xlsx 文件
+    W->>A: pick_file() 或 drop(file)
+    A-->>W: 文件路径 path
+    U->>W: 点击「开始整理」
+    W->>A: process(path, options)
+    A->>S: process(path, options, progress)
+    S->>F: detect(path)
+    F-->>S: fmt(OLE2/ZIP) 或 E0002
+    S->>R: read(path, fmt)
+    R-->>S: RawSheet(values, merged_ranges)
+    S->>M: resolve(raw)
+    M-->>S: RawSheet(合并值填充, title/signature 标记)
+    S->>C: infer(raw)
+    C-->>S: ColumnMap(confidence) 或 E2001
+    S->>SG: segment(raw, cmap)
+    SG-->>S: segments(A/B/UNKNOWN), 排除签字行, W9002
+    loop 每个物料行的代号字段
+        S->>RD: from_text(text).to_ranges(3)
+        RD-->>S: 规范串 + count
+    end
+    S->>AL: link(rows, cmap)
+    AL-->>S: 主供/替代关联(一供→二供), W9003
+    S->>RN: renumber(doc) + recompute_qty(doc)
+    RN-->>S: seq 1..N, qty=count
+    S->>CE: validate(doc)
+    CE-->>S: warnings(W9001/W9004) + 已修正
+    S-->>A: ProcessResult(document, warnings, stats)
+    A-->>W: 预览表格 + 状态/警告
+    U->>W: 点击「导出 xlsx」
+    W->>A: export(result, output_dir)
+    A->>S: export(result, path)
+    S->>BW: write_formula_enhanced(doc, out) 或 write_static
+    BW-->>S: 新文件路径(硬断言 source != out)
+    S-->>A: output_path
+    A-->>W: 显示保存路径 + 校验列说明
+    W-->>U: 完成

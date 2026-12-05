@@ -1,0 +1,165 @@
+classDiagram
+    direction LR
+
+    class ErrorCode {
+        <<enumeration>>
+        E0001_FILE_NOT_FOUND
+        E0002_UNSUPPORTED_FORMAT
+        E0003_FILE_CORRUPTED
+        E1001_EMPTY_SHEET
+        E2001_COLUMN_INFER_LOW
+        E2002_AMBIGUOUS_COLUMN
+        E3001_REFDES_PARSE_ERROR
+        E3002_REFDES_RANGE_INVALID
+        E5001_EXPORT_WRITE_FAILED
+        E5002_OUTPUT_PATH_INVALID
+        W9001_QTY_MISMATCH
+        W9002_SIDE_CONFLICT
+        W9003_ALT_LINK_UNCERTAIN
+        W9004_SIGNATURE_SKIPPED
+    }
+
+    class Side { <<enumeration>> A B UNKNOWN }
+    class RowType { <<enumeration>> MAIN ALT TITLE SIGNATURE META }
+    class ColumnRole {
+        <<enumeration>>
+        SEQ REF_DES CODE QTY UNIT NAME SPEC NOTE SIDE_HINT EXTRA
+    }
+
+    class RefDes {
+        +str prefix
+        +int number
+        +natural_key() tuple
+        +__str__() str
+    }
+    class RefDesSet {
+        +list refs
+        +from_text(text: str) RefDesSet
+        +add(refdes) void
+        +count() int
+        +natural_sorted() list
+        +to_ranges(threshold: int) str
+        +canonical_expanded() str
+    }
+    class AltMaterial {
+        +str code
+        +str name
+        +str spec
+        +int order
+    }
+    class BomRow {
+        +int source_index
+        +RowType row_type
+        +Side side
+        +int seq
+        +RefDesSet refdes
+        +str code
+        +int qty
+        +str unit
+        +str name
+        +str spec
+        +str note
+        +list alternatives
+    }
+    class ColumnMap {
+        +dict index_by_role
+        +dict confidence
+        +list warnings
+        +get(role) int
+        +require(role) int
+    }
+    class Segment {
+        +Side side
+        +int start_row
+        +int end_row
+        +str source
+    }
+    class BomDocument {
+        +str source_path
+        +str format
+        +ColumnMap column_map
+        +list segments
+        +list rows
+        +dict meta
+    }
+    class ProcessOptions {
+        +bool merge_ranges
+        +bool english_comma
+        +bool renumber
+        +bool qty_recompute
+        +bool side_split
+        +bool alt_link
+        +bool formula_enhanced
+        +str output_dir
+    }
+    class ProcessResult {
+        +BomDocument document
+        +list warnings
+        +dict stats
+        +str output_path
+        +bool ok
+    }
+    class AppError {
+        +ErrorCode code
+        +str message
+        +dict detail
+        +to_user_message() str
+    }
+    class RawSheet {
+        +list values
+        +list merged_ranges
+        +list title_rows
+        +list signature_rows
+    }
+    class FormatDetector { +detect(path: str) str }
+    class SheetReader { +read(path: str, fmt: str) RawSheet }
+    class MergedResolver { +resolve(raw: RawSheet) RawSheet }
+    class ColumnInferencer { +infer(raw: RawSheet) ColumnMap }
+    class SideSegmenter { +segment(raw: RawSheet, cmap: ColumnMap) list }
+    class AltLinker { +link(rows: list, cmap: ColumnMap) void }
+    class Renumberer {
+        +renumber(doc: BomDocument) void
+        +recompute_qty(doc: BomDocument) void
+    }
+    class ConstraintEngine {
+        +validate(doc: BomDocument) list
+        +formula_spec(doc: BomDocument) dict
+    }
+    class BomStudioService {
+        +ProcessOptions options
+        +process(path: str, progress: Callable) ProcessResult
+        +export(result: ProcessResult, path: str) str
+    }
+    class BomWriter {
+        +write_static(doc: BomDocument, path: str) str
+        +write_formula_enhanced(doc: BomDocument, path: str) str
+    }
+    class JsApi {
+        +pick_file() str
+        +process(path: str) dict
+        +export(path: str) str
+        +version() str
+    }
+    class Cli { +main(argv: list) int }
+
+    RefDesSet "1" *-- "many" RefDes
+    BomRow "1" *-- "1" RefDesSet
+    BomRow "1" *-- "many" AltMaterial
+    BomDocument "1" *-- "many" BomRow
+    BomDocument "1" *-- "1" ColumnMap
+    BomDocument "1" *-- "many" Segment
+    ProcessResult "1" *-- "1" BomDocument
+    BomStudioService --> ProcessOptions : uses
+    BomStudioService --> FormatDetector
+    BomStudioService --> SheetReader
+    BomStudioService --> MergedResolver
+    BomStudioService --> ColumnInferencer
+    BomStudioService --> SideSegmenter
+    BomStudioService --> AltLinker
+    BomStudioService --> Renumberer
+    BomStudioService --> ConstraintEngine
+    BomStudioService --> BomWriter
+    BomWriter --> BomDocument
+    JsApi --> BomStudioService
+    Cli --> BomStudioService
+    AppError --> ErrorCode

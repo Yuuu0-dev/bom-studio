@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+logs/
+tests/out/
+releases/*.exe
+releases/*.json
+*.spec.bak
+.venv/
+venv/
+
+# 诊断中间产物（不入库）
+probe_*/
+probe_copy.xls
+a.xls
+fresh_input.xlsx
+src/
+tests/packcheck/
