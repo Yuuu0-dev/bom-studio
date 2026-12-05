@@ -7,15 +7,48 @@
 
 ---
 
+## [1.0.1] - 2026-12-05
+
+### Added
+- **便携 runtime 双环境支持**：企业加密电脑按进程白名单放行读写，交付
+  `portable/` 形态（白名单 `runtime/python.exe` 3.12.10 + `support/app/` 纯文本源码
+  + `main.py` + `拖入整理.bat`），与单文件 exe 共用同一份逻辑。
+- `docs/USER_GUIDE.md` 新增第 4 节「加密电脑 / 未加密设备双环境使用」：
+  两种交付形态对照、加密电脑操作步骤、GUI 诚实边界（便携 runtime 无 pywebview/
+  clr/tkinter，必须走 CLI/.bat）、以及「如何确认读文件走的是白名单进程」4 种方法。
+- `tests/test_portable_runtime.py`：6 个用例，用白名单 3.12 runtime 以子进程方式
+  跑全套测试与真实样本 CLI，验证版本、依赖、全模块 import、语法/API 兼容。
+- `tests/conftest.py` 增加可选环境变量 `BOMSTUDIO_APP_ROOT`，让同一套测试可切换
+  导入 portable 源码；缺省行为不变（系统 3.13 回归不受影响）。
+
+### Fixed
+- 英文 QTY 表头 `Qty` / `Quantity` / `Basic Qty` 因负向单字母 token `Y` 子串误命中
+  被降权，导致列推断抛 E2001 → 改为单字母 ASCII token 全词匹配（工程师修复）。
+- `test_portable_runtime.py` 内层 `pytest.main()` 递归收集自身导致第三层
+  `ModuleNotFoundError: pytest` → 内层 `--ignore` 自身文件（QA 自修测试 Bug）。
+
+### Verified（QA 兼容性结论：可发布）
+- Python 3.12.10 白名单 runtime 全套回归：**105 passed**（导入 portable 源码）。
+- 系统 Python 3.13.14 全套回归：**111 passed**。
+- 真实样本 CLI（3.12）：84 主供 / 7 替代 / 5 签字跳过 / A-B 两段 /
+  序号 1..84 / 用量=位号数 / `C41-C45`、`R67-R70` 区间保留 / 导出到新文件。
+- 3.12 vs 3.13 差异全兼容：`from __future__ annotations`、PEP604 `|` 注解、
+  dataclass、ExceptionGroup、`str.removeprefix/removesuffix`、typing、
+  openpyxl 3.1.5 `FormulaRule`/`DataValidation`、xlrd 2.0.2 `formatting_info`
+  （两环境 openpyxl/xlrd 版本一致）。
+- 边界：便携 runtime 无 GUI 依赖，加密电脑必须走 `--cli` / `.bat` 通道。
+
+---
+
 ## [未发布]
 
 ### Added
-- 自动化测试套件（`tests/`）：`test_refdes.py` / `test_column_inferencer.py` / `test_side_segmenter.py` / `test_alt_linker.py` / `test_pipeline.py`，覆盖 ARCH §10 的 R02–R11 验收映射。
-- 构造样本 `tests/synthetic_BOM_cases.xls`（9 主供 / 1 替代 / A-B 双段），不含真实物料数据。
+- 自动化测试套件（`tests/`）：`test_refdes.py` / `test_column_inferencer.py` /
+  `test_side_segmenter.py` / `test_alt_linker.py` / `test_pipeline.py`，
+  覆盖 ARCH §10 的 R02–R11 验收映射。
+- 构造样本 `tests/synthetic_BOM_cases.xls`（9 主供 / 1 替代 / A-B 双段），
+  不含真实物料数据。
 - 工程文档 `docs/USER_GUIDE.md`、`docs/RELEASE_PROCESS.md`。
-
-### Fixed
-- （待修复）英文 QTY 表头 `Qty` / `Quantity` 因负向单字母 token `Y` 子串误命中被降权，导致列推断抛 E2001。详见 QA 回归报告，修复后更新本条与版本号。
 
 ---
 
@@ -43,5 +76,6 @@
 
 ---
 
-[未发布]: https://github.com/Yuuu0-dev/bom-studio/compare/v1.0.0...HEAD
+[未发布]: https://github.com/Yuuu0-dev/bom-studio/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/Yuuu0-dev/bom-studio/releases/tag/v1.0.1
 [1.0.0]: https://github.com/Yuuu0-dev/bom-studio/releases/tag/v1.0.0

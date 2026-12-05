@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
@@ -18,10 +19,12 @@ import pytest
 
 # 保证从任意 cwd 运行 pytest 都能 import app 包。
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-import sys  # noqa: E402
 
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
+# 便携 runtime 兼容性验证（v1.0.1）：BOMSTUDIO_APP_ROOT 可把 app 来源切换到
+# portable_trial/support，让白名单 python.exe 直接跑同一套测试、验证试验目录源码。
+# 缺省为空 → 仍用主工程源码，系统 3.13 回归行为不变。
+_app_root = os.environ.get("BOMSTUDIO_APP_ROOT", "").strip()
+sys.path.insert(0, _app_root or str(PROJECT_ROOT))
 
 from app.models import ColumnMap, RawSheet  # noqa: E402
 

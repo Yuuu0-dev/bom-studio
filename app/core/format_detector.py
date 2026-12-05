@@ -37,19 +37,6 @@ class FormatDetector:
                 detail={"path_kind": "unreadable", "errno": getattr(exc, "errno", 0)},
             ) from exc
 
-        import os
-        if os.environ.get("BOMSTUDIO_DEBUG_MAGIC"):
-            print(
-                "DEBUG detect cwd=%r path=%r abs=%r size=%r head=%r"
-                % (
-                    os.getcwd(),
-                    str(file_path),
-                    str(file_path.absolute()),
-                    file_path.stat().st_size,
-                    head[:16],
-                ),
-                file=__import__("sys").stderr,
-            )
         if head.startswith(OLE2_MAGIC):
             logger.info("format_detected fmt=xls")
             return "xls"

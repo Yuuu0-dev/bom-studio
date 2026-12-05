@@ -51,9 +51,9 @@ exe = EXE(
     upx=True,
     upx_exclude=[],
     runtime_tmpdir=None,
-    # Windows GUI 子系统 exe（console=False）会从 sys.argv 丢失/错位 --cli 参数，
-    # 导致传入的文件被忽略。交付以"exe 的 CLI 通道确实可用"为最高优先级，
-    # 故统一用 console=True：GUI 照常启动，只是多一个控制台窗口。
+    # 统一 console=True：CLI 参数、进度与错误提示在控制台都可见，兼容性优先。
+    # 注意：加密电脑上单文件 exe 读加密清单仍会得到密文（进程白名单问题），
+    # 该场景必须使用双环境通用包的 runtime/python.exe 子进程；本产物仅作未加密备用。
     console=True,
     disable_windowed_traceback=False,
     argv_emulation=False,

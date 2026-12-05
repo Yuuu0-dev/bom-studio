@@ -7,7 +7,7 @@ set "OUT=%USERPROFILE%\Desktop"
 
 if "%SRC%"=="" (
   echo 用法：把 xls/xlsx 文件拖到本脚本图标上即可整理导出。
-  echo 也可以运行：python "%ROOT%\main.py" --cli 文件.xls
+  echo 也可以运行：BOMStudio.exe --cli 文件.xls --out 输出目录
   exit /b 1
 )
 
@@ -17,8 +17,12 @@ if not exist "%SRC%" (
 )
 
 echo 正在整理：%SRC%
-if exist "%ROOT%\releases\BOMStudio_v1.0.0_win64.exe" (
-  "%ROOT%\releases\BOMStudio_v1.0.0_win64.exe" --cli "%SRC%" --out "%OUT%"
+rem 优先走双环境通用包的白名单 runtime\python.exe：
+rem 企业加密电脑按进程白名单放行，只有该进程读取加密清单才能拿到明文。
+if exist "%ROOT%\portable\runtime\python.exe" (
+  "%ROOT%\portable\runtime\python.exe" "%ROOT%\portable\support\main.py" --cli "%SRC%" --out "%OUT%"
+) else if exist "%ROOT%\dist\BOMStudio_v1.0.1_win64.exe" (
+  "%ROOT%\dist\BOMStudio_v1.0.1_win64.exe" --cli "%SRC%" --out "%OUT%"
 ) else (
   python "%ROOT%\main.py" --cli "%SRC%" --out "%OUT%"
 )

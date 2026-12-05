@@ -1,6 +1,6 @@
 # BOM Studio · 通用 BOM 清单整理工具
 
-> 工程代号：`bomstudio` ｜ 建立：2026-12-05 ｜ 当前版本：v1.0（开发中，待验收）
+> 工程代号：`bomstudio` ｜ 建立：2026-12-05 ｜ 当前版本：v1.0.1（双环境通用版，待验收）
 
 ## 一句话介绍
 
@@ -24,26 +24,58 @@
 | 正反面识别 | 标题行优先 → 备注辅助 → PCB 层兜底 |
 | 多格式拖入 | `.xls` / `.xlsx`，按魔数识别，文件名前后空格不影响 |
 
+## 快速开始（v1.0.1 双环境通用包）
+
+**解压 `BOMStudio_v1.0.1_双环境通用版.zip` 后保持目录结构完整，不要单独搬走 exe。**
+
+| 用法 | 操作 | 适用环境 |
+|---|---|---|
+| 图形界面 | 双击 `BOMStudio.exe` → 原生选文件对话框 → 自动整理 → 弹窗显示导出路径 | 全部 |
+| 拖入整理 | 把 `.xls/.xlsx` 拖到 `拖入整理.bat` 图标上，结果在 `out/` | 全部 |
+| 命令行 | `BOMStudio.exe --cli 材料清单.xls --out 输出目录` | 全部 |
+| 直接调白名单 Python | `runtime\python.exe support\main.py --cli 材料清单.xls --out out` | 全部 |
+| 单文件 exe（备用） | `optional\BOMStudio_v1.0.1_win64.exe --cli ...` | **仅未加密设备** |
+
+启动器 `BOMStudio.exe` 自身**绝不读取表格文件**，只负责选文件并把路径透传给
+`runtime\python.exe support\worker.py`。这是刻意设计：企业加密软件按「进程白名单」
+放行，白名单内的 `runtime\python.exe` 读取加密清单时可透明解密（拿到明文 OLE2），
+而未加白的一体化 exe 只能读到密文并报 `E0002`。因此：
+
+- **加密电脑 / 未加密设备**：共用同一份双环境包，行为完全一致。
+- `optional/` 里的单文件 exe 只是未加密环境的备用通道；加密电脑上不要用它读原件。
+- 输出一律新建文件，命名 `<原文件名去空格>_整理_v1.xlsx`，绝不改动 `01_原始材料/003/` 原件。
+- 启动器与单文件 exe 均为 `console=True`，CLI 进度与错误提示在控制台可见。
+
+常用参数：`--no-formula` 只输出标准 9 列；`--version` 查看版本。
+
 ## 目录结构
 
 ```
 bom_studio/
-├── README.md          本文件
-├── PRD_v1.md          产品需求文档（PM 产出）
-├── ARCH_v1.md         架构设计与任务分解（架构师产出）
-├── QA_v1.md           验收清单（QA 产出）
-├── CHANGELOG.md       版本记录（可回溯）
-├── src/               源码
-├── tests/             测试用例与样本
-├── references/        参考源归档（GitHub 仓库 zip 等）
-└── dist/              打包产物（exe 等）
+├── README.md / CHANGELOG.md        说明与版本记录
+├── PRD_v1.md / ARCH_v1.md           需求与架构
+├── app/                            源码（领域核心 / 导出 / UI / CLI）
+├── main.py                         源码入口（GUI / --cli / --version）
+├── build.spec                      单文件 exe（未加密备用）打包配置
+├── portable/                       ★ v1.0.1 双环境通用包打包源
+│   ├── BOMStudio.exe                顶层启动器（只转发，不读表格）
+│   ├── launcher.py / launcher.spec  启动器源码与打包配置
+│   ├── runtime/                     白名单 python.exe（3.12.10）+ 运行库
+│   │   └── python312._pth            必须含 ../support、../support/vendor、import site
+│   ├── support/                     本项目 app/、main.py、worker.py
+│   │   └── vendor/                   openpyxl / xlrd / xlwt / et_xmlfile
+│   └── 拖入整理.bat                  拖入即用
+├── scripts/                        源码侧的打包/拖入脚本
+├── tests/                          QA 回归测试
+└── dist/                            未加密环境备用单文件 exe
 ```
 
 ## 工作原则
 
 1. **只读原件**：`01_原始材料/003/` 与 `BOM/`、`SCH CHECK/` 下的文件永不改动；输出一律新建文件。
 2. **内容特征优先**：列身份由数据不变量决定，表头文字仅作弱提示。
-3. **双端可追溯**：每次迭代的 PRD/架构/源码/exe 同步到飞书知识库「09 · BOM整理工具」与 GitHub Release。
+3. **读文件进程可信任**：双环境包把所有表格 I/O 收敛到白名单 `runtime\python.exe` 子进程。
+4. **双端可追溯**：每次迭代的 PRD/架构/源码/exe 同步到飞书知识库「09 · BOM整理工具」与 GitHub Release。
 
 ## 相关文档
 

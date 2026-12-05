@@ -89,7 +89,77 @@ python main.py --version
 
 ---
 
-## 4. 常见问题
+## 4. 加密电脑 / 未加密设备双环境使用（v1.0.1）
+
+> 背景：企业加密软件按**进程白名单**放行文件读写。非白名单进程读取加密盘上的
+> `.xls/.xlsx` 会被拦截（或读到密文）。解决方案是把读写交给已加入白名单的
+> `runtime/python.exe`，工具源码以纯文本 `support/app/` 形态随包分发。
+
+### 4.1 两种形态，一个源码
+
+| 环境 | 交付形态 | 启动方式 |
+|---|---|---|
+| 未加密设备 | `BOMStudio_v1.0.0_win64.exe`（单文件）或系统 Python 3.13 | 双击 exe；或 `python main.py` / `python main.py --cli ...` |
+| 加密电脑 | `portable/` 目录（白名单 `runtime/python.exe` 3.12.10 + `support/app/` + `main.py`） | 用启动器或 `拖入整理.bat`，由白名单 `python.exe` 执行 |
+
+目录结构（便携形态）：
+```
+portable/
+├── runtime/python.exe        # 已加入加密软件白名单的 Python 3.12.10
+├── support/
+│   ├── main.py               # 入口（与 exe 内同一份逻辑）
+│   ├── app/                  # 源码（纯文本，可被白名单进程导入）
+│   └── vendor/               # 可选：第三方纯 Python 依赖
+└── 拖入整理.bat              # 拖入即整理导出
+```
+
+### 4.2 加密电脑上的操作
+
+1. 把整个 `portable/` 目录拷到本机（无需安装、无需管理员权限）。
+2. 确认 `runtime/python.exe` 已在加密软件白名单内（见 4.4）。
+3. 拖入文件到 `portable/拖入整理.bat`，或命令行执行：
+   ```bat
+   runtime\python.exe support\main.py --cli 材料清单.xls --out 输出目录
+   ```
+4. 输出为新建 `.xlsx`，不改动源清单。
+
+> **GUI 诚实边界**：便携 runtime 内不含 `pywebview` / `clr` / `tkinter`，
+> 加密电脑上**不要双击 exe 走 GUI**，一律用 `拖入整理.bat` 或 `--cli` 通道。
+> 源码对 GUI 是延迟导入，CLI 通道不触碰这些依赖，功能与 GUI 完全一致。
+
+### 4.3 非加密设备上的操作
+
+- 双击 `BOMStudio_v1.0.0_win64.exe` 走三步 GUI 流程（第 1 节）。
+- 或用系统 Python：`python main.py --cli 材料清单.xls --out 输出目录`。
+- 两种环境输出结构、列布局、位号/序号/用量口径完全相同（已用同一套回归测试验证）。
+
+### 4.4 如何确认「读文件走的是白名单进程」
+
+1. **看进程**：整理期间打开任务管理器，应看到 `runtime\python.exe` 进程，
+   而不是 `BOMStudio_*.exe` 或系统 `python.exe`。
+2. **看命令行**（最可靠）：`拖入整理.bat` 里实际调用的是
+   `runtime\python.exe support\main.py --cli ...`；若误用系统 Python，
+   加密盘上的文件会读取失败或报「不是有效的 xls/xlsx 文件」。
+3. **看版本**：`runtime\python.exe --version` 应输出 `Python 3.12.10`；
+   `runtime\python.exe support\main.py --version` 输出工具版本。
+4. **看日志**：`support/logs/bomstudio.log` 由该进程写入，可核对运行记录。
+
+### 4.5 兼容性验证结论（QA）
+
+| 验证项 | 结果 |
+|---|---|
+| 全套回归（白名单 3.12 runtime，导入 portable 源码） | 105 passed |
+| 系统 Python 3.13 全套回归 | 111 passed |
+| 真实样本 CLI（3.12） | 84 主供 / 7 替代 / 5 签字跳过 / A-B 两段 / 序号 1..84 / 用量=位号数 |
+| 3.12 vs 3.13 差异 | `from __future__ annotations`、PEP604 `\|` 注解、dataclass、ExceptionGroup、`str.removeprefix`、typing 全兼容；openpyxl 3.1.5 / xlrd 2.0.2 两环境版本一致、`formatting_info` 正常 |
+| 结论 | **可发布**（走 CLI/.bat 通道） |
+
+便携 runtime 内没有 `pytest`/`pip`（均为纯 Python，可按需从系统 site-packages
+临时注入做回归，不影响运行）；日常整理**不需要** pytest。
+
+---
+
+## 5. 常见问题
 
 | 现象 | 原因 / 处理 |
 |---|---|
@@ -98,11 +168,12 @@ python main.py --version
 | 状态栏提示“用量与位号数不符（已按位号数修正）” | 源表用量列与位号数不一致，工具已按位号数修正，属正常提示 |
 | 状态栏提示“面别冲突，已按标题行处理” | 标题行与备注列面别矛盾，工具取标题行，建议人工复核 |
 | GUI 打不开 | WebView2 运行时缺失，改用 `拖入整理.bat` 或 CLI，功能一致 |
+| 加密电脑上 GUI 打不开 / 读文件失败 | 便携 runtime 无 pywebview，且必须用白名单 `runtime\python.exe` 读写；见第 4 节 |
 | 中文乱码 | CLI 已强制 UTF-8 输出；若仍异常检查终端编码 |
 
 ---
 
-## 5. 只读原件声明
+## 6. 只读原件声明
 
 `01_原始材料/003/XT-2631-X1（七寸屏）显示板材料清单.xls` 为只读原件，任何操作都不得改动；
 工具只读取内容、输出全新文件。测试样本 `tests/synthetic_BOM_cases.xls` 为构造数据，不含真实物料信息。

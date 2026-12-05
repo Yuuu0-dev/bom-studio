@@ -1,31 +1,10 @@
 {
-  "product": "BOM Studio",
-  "version": "1.0.0",
-  "tag": "v1.0.0",
-  "build_date": "2026-12-05",
-  "python": "3.13.14",
-  "executable": "BOMStudio_v1.0.0_win64.exe",
-  "exe_size_bytes": 15843903,
-  "exe_sha256": "1111f4308caced284c4b79bfff689afea49e72efeb55d159cd1d203ae670b7d5",
-  "tests": {
-    "command": "python -m pytest tests/ -q",
-    "result": "105 passed",
-    "failed": 0,
-    "errors": 0
-  },
-  "real_sample": {
-    "main_rows": 84,
-    "alt_rows": 7,
-    "signature_skipped": 5,
-    "segments": "A/B",
-    "sequence": "1..84"
-  },
-  "source_archive": "20261205_BOMStudio_v1.0.0_完整源码与文档.zip",
-  "feishu": "https://rcn5ch61f4jf.feishu.cn/wiki/MtD3wbDmTi6jBlkIwW4cnn84nbe",
-  "github": "https://github.com/Yuuu0-dev/bom-studio",
-  "known_limitations": [
-    "单机文档加密/DLP 环境下未签名 exe 读取 xls/xlsx 会拿到密文头（E0002）；此时请用源码 CLI 通道或免安装版（python.exe 为白名单进程）",
-    "v1.0 仅输出 xlsx；不处理 CSV/PDF；不联网选型",
-    "公式增强版 K 列为导出时静态补偿，改动区间端点后需重跑工具重算"
-  ]
+  "version": "1.0.1",
+  "file": "BOMStudio_v1.0.1_双环境通用版.zip",
+  "sha256": "fa37d78320319c77cc1ca528a4b4d41368faa7b5fe5bda1bf45e9245c10b7fa0",
+  "size_bytes": 34746505,
+  "build_time_iso": "2026-12-05T16:38:41",
+  "python_runtime": "3.12.10 (whitelisted runtime/python.exe)",
+  "commit": "",
+  "notes": "v1.0.1 双环境通用版：顶层启动器只转发，表格 I/O 全在白名单 python.exe 子进程"
 }
