@@ -1,0 +1,317 @@
+/*
+ * BOM Studio 面板前端（方案 A：本地 HTTP + 系统浏览器 --app 窗口）。
+ *
+ * 与源码 app/ui/web/app.js 的关系：HTML 结构、状态机、预览渲染全部保持一致，
+ * 只把 pywebview 的 js_api 桥换成 fetch('/api/<name>')。后端把字符串返回值
+ * 包成 {ok:true,value:...}，这里解包，因而 version / pick_file 的调用约定不变。
+ *
+ * 三个主操作：选择/拖入文件、开始整理、打开输出文件。
+ * 任何失败都只更新错误框与状态栏，窗口与服务保持打开，可直接重试。
+ */
+(function () {
+  'use strict';
+
+  var state = { path: '', result: null, outputPath: '' };
+  var heartbeatTimer = null;
+
+  function $(id) { return document.getElementById(id); }
+
+  /* 统一 API 调用：body 是位置参数数组。 */
+  function call(name) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return fetch('/api/' + name, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(args)
+    }).then(function (resp) {
+      if (!resp.ok) { throw new Error('服务返回 HTTP ' + resp.status); }
+      return resp.json();
+    }).then(function (payload) {
+      if (payload && payload.ok === true &&
+          Object.prototype.hasOwnProperty.call(payload, 'value') &&
+          typeof payload.value === 'string') {
+        return payload.value;
+      }
+      return payload;
+    });
+  }
+
+  function setStatus(text) {
+    $('status').textContent = '状态：' + text;
+  }
+
+  function showError(message) {
+    var box = $('errorBox');
+    if (!message) {
+      box.hidden = true;
+      box.textContent = '';
+      return;
+    }
+    box.hidden = false;
+    box.textContent = message;
+  }
+
+  function escapeHtml(value) {
+    return String(value === null || value === undefined ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function optionsFromForm() {
+    var options = {};
+    document.querySelectorAll('[data-option]').forEach(function (input) {
+      options[input.getAttribute('data-option')] = input.checked;
+    });
+    return options;
+  }
+
+  function setFile(path) {
+    state.path = path || '';
+    state.result = null;
+    state.outputPath = '';
+    $('fileInfo').textContent = path ? '已选择：' + path.split(/[\\/]/).pop() : '尚未选择文件';
+    $('processBtn').disabled = !path;
+    $('exportBtn').disabled = true;
+    $('previewBody').innerHTML = '<tr><td colspan="9" class="empty">整理后在这里预览</td></tr>';
+    $('previewCount').textContent = '0 行';
+    $('warningInfo').textContent = '';
+    $('resultBox').hidden = true;
+    $('resultSummary').innerHTML = '';
+    $('outputPath').textContent = '';
+    $('progressWrap').hidden = true;
+    showError('');
+  }
+
+  function showProgress(text) {
+    $('progressWrap').hidden = false;
+    $('progressText').textContent = text || '正在整理，请稍候…';
+    $('processBtn').disabled = true;
+  }
+
+  function hideProgress() {
+    $('progressWrap').hidden = true;
+    $('processBtn').disabled = !state.path;
+  }
+
+  function renderPreview(rows) {
+    var body = $('previewBody');
+    if (!rows || !rows.length) {
+      body.innerHTML = '<tr><td colspan="9" class="empty">没有可显示的数据行</td></tr>';
+      $('previewCount').textContent = '0 行';
+      return;
+    }
+    var html = '';
+    rows.forEach(function (row) {
+      var cls = row.row_type === 'ALT' ? ' class="alt"' : '';
+      html += '<tr' + cls + '>' +
+        '<td>' + escapeHtml(row.side) + '</td>' +
+        '<td>' + escapeHtml(row.seq) + '</td>' +
+        '<td>' + escapeHtml(row.refdes) + '</td>' +
+        '<td>' + escapeHtml(row.code) + '</td>' +
+        '<td>' + escapeHtml(row.qty) + '</td>' +
+        '<td>' + escapeHtml(row.unit) + '</td>' +
+        '<td>' + escapeHtml(row.name) + '</td>' +
+        '<td>' + escapeHtml(row.spec) + '</td>' +
+        '<td>' + escapeHtml(row.note) + '</td>' +
+        '</tr>';
+    });
+    body.innerHTML = html;
+    $('previewCount').textContent = rows.length + ' 行';
+  }
+
+  function showResult(stats, warnings, outputPath, message) {
+    var box = $('resultBox');
+    box.hidden = false;
+    var items = [
+      ['主供行', stats.main_rows || 0],
+      ['替代行', stats.alt_rows || 0],
+      ['跳过签字', stats.skipped_signature || 0],
+      ['A/B 分段', stats.segments || 0],
+      ['数据行', stats.total_rows || 0]
+    ];
+    var html = '<div class="stat-grid">';
+    items.forEach(function (item) {
+      html += '<div class="stat-item"><span class="stat-num">' + escapeHtml(item[1]) +
+              '</span><span class="stat-label">' + escapeHtml(item[0]) + '</span></div>';
+    });
+    html += '</div>';
+    if (warnings && warnings.length) {
+      html += '<div class="result-warn">提示 ' + warnings.length +
+              ' 条（如 W9001 用量已按位号数修正 / W9002 面别冲突）</div>';
+    }
+    if (message) {
+      html += '<div class="result-msg">' + escapeHtml(message) + '</div>';
+    }
+    $('resultSummary').innerHTML = html;
+    $('outputPath').textContent = outputPath || '（无）';
+  }
+
+  function handleResult(payload) {
+    hideProgress();
+    if (!payload || !payload.ok) {
+      showError(payload && payload.message ? payload.message : '处理失败');
+      setStatus('整理失败，窗口保持打开，可修改文件后直接重试');
+      return;
+    }
+    state.result = payload;
+    state.outputPath = payload.output_path || '';
+    showError('');
+    renderPreview(payload.preview);
+    var stats = payload.stats || {};
+    var warnings = payload.warnings || [];
+    showResult(stats, warnings, state.outputPath, payload.message);
+    $('warningInfo').textContent = warnings.length ? (warnings.length + ' 条提示') : '';
+    $('exportBtn').disabled = !state.outputPath;
+    setStatus('整理完成：主供 ' + (stats.main_rows || 0) + ' 条，替代 ' +
+      (stats.alt_rows || 0) + ' 条，跳过签字 ' + (stats.skipped_signature || 0) + ' 行');
+  }
+
+  function useTypedPath() {
+    var value = ($('pathInput').value || '').trim();
+    if (!value) {
+      showError('请先粘贴 .xls / .xlsx 文件的完整路径，或点击「选择文件」。');
+      return;
+    }
+    showError('');
+    call('handle_drop', value).then(function (payload) {
+      if (payload && payload.ok) {
+        setFile(payload.path);
+        setStatus(payload.message || '已载入文件，点击「开始整理」');
+      } else {
+        showError(payload && payload.message ? payload.message : '路径无效');
+      }
+    }).catch(function (error) {
+      showError('路径校验失败：' + (error.message || String(error)));
+    });
+  }
+
+  function bindEvents() {
+    $('pickFile').addEventListener('click', function () {
+      showError('');
+      call('pick_file').then(function (path) {
+        if (path) {
+          setFile(path);
+          $('pathInput').value = path;
+          setStatus('已选择文件，点击「开始整理」');
+        } else {
+          setStatus('未选择文件，窗口保持打开，可重新选择');
+        }
+      }).catch(function (error) {
+        showError('选择文件失败：' + (error.message || String(error)));
+      });
+    });
+
+    $('usePath').addEventListener('click', useTypedPath);
+    $('pathInput').addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') { useTypedPath(); }
+    });
+
+    $('processBtn').addEventListener('click', function () {
+      if (!state.path) {
+        showError('请先选择或拖入 .xls / .xlsx 文件。');
+        return;
+      }
+      showError('');
+      showProgress('正在整理：' + state.path.split(/[\\/]/).pop() +
+        '（由白名单 runtime\\python.exe 读取文件）…');
+      setStatus('正在整理…');
+      call('process', state.path, optionsFromForm()).then(handleResult)
+        .catch(function (error) {
+          hideProgress();
+          showError('整理请求失败：' + (error.message || String(error)));
+          setStatus('整理失败，可重试');
+        });
+    });
+
+    $('exportBtn').addEventListener('click', function () {
+      call('open_output', state.outputPath).then(function (payload) {
+        if (!payload || !payload.ok) {
+          showError(payload && payload.message ? payload.message : '打开失败');
+          return;
+        }
+        showError('');
+        setStatus('已打开输出文件');
+      }).catch(function (error) {
+        showError('打开失败：' + (error.message || String(error)));
+      });
+    });
+
+    var zone = $('dropzone');
+    zone.addEventListener('dragover', function (event) {
+      event.preventDefault();
+      zone.classList.add('dragging');
+    });
+    zone.addEventListener('dragleave', function () { zone.classList.remove('dragging'); });
+    zone.addEventListener('drop', function (event) {
+      event.preventDefault();
+      zone.classList.remove('dragging');
+      var file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+      var path = file && (file.path || '');
+      if (!path) {
+        showError('浏览器未暴露完整路径（只拿到「' + (file && file.name ? file.name : '未知文件名') +
+          '」）。请点击「选择文件」，或把完整路径粘贴到上方输入框后点「使用此路径」。');
+        return;
+      }
+      showError('');
+      call('handle_drop', path).then(function (payload) {
+        if (payload && payload.ok) {
+          setFile(payload.path);
+          $('pathInput').value = payload.path;
+          setStatus(payload.message || '已载入文件，点击「开始整理」');
+        } else {
+          showError(payload && payload.message ? payload.message : '拖入失败');
+        }
+      }).catch(function (error) {
+        showError('拖入校验失败：' + (error.message || String(error)));
+      });
+    });
+  }
+
+  function startHeartbeat() {
+    if (heartbeatTimer) { return; }
+    /* 浏览器 app 窗口关闭后不再有心跳，服务空闲超时自动退出，不留僵尸进程。 */
+    heartbeatTimer = window.setInterval(function () {
+      fetch('/api/ping', { cache: 'no-store' }).catch(function () {});
+    }, 20000);
+  }
+
+  function init() {
+    bindEvents();
+    call('version').then(function (text) {
+      $('version').textContent = text || 'v1.0.1';
+    }).catch(function () { /* 版本号显示失败不影响主流程 */ });
+
+    /* 拖文件到 exe 图标启动时，后端把路径放进 /api/initial，这里自动填入。 */
+    fetch('/api/initial', { cache: 'no-store' })
+      .then(function (resp) { return resp.json(); })
+      .then(function (data) {
+        if (data && data.options && typeof data.options.formula_enhanced === 'boolean') {
+          var input = document.querySelector('[data-option="formula_enhanced"]');
+          if (input) { input.checked = data.options.formula_enhanced; }
+        }
+        if (data && data.path) {
+          setFile(data.path);
+          $('pathInput').value = data.path;
+          setStatus('已载入拖入的文件，点击「开始整理」即可');
+        } else {
+          setStatus('就绪：选择或拖入文件后点击「开始整理」');
+        }
+      })
+      .catch(function () { setStatus('就绪'); });
+
+    startHeartbeat();
+    window.addEventListener('beforeunload', function () {
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/close', '');
+      } else {
+        fetch('/api/close', { method: 'POST', body: '[]', keepalive: true });
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+}());

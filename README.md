@@ -1,10 +1,10 @@
 # BOM Studio · 通用 BOM 清单整理工具
 
-> 工程代号：`bomstudio` ｜ 建立：2026-12-05 ｜ 当前版本：v1.0.1（双环境通用版，待验收）
+> 工程代号：`bomstudio` ｜ 建立：2026-12-05 ｜ 当前版本：v1.0.1（双环境通用版 · GUI 面板版，待验收）
 
 ## 一句话介绍
 
-把任意 AD 版本导出的 `.xls` / `.xlsx` 材料清单，通过「拖入 → 一键整理 → 导出」三步，产出位号规范、序号连续、用量准确、按 A/B 面分组且含一供二供替代料的整洁 BOM。
+把任意 AD 版本导出的 `.xls` / `.xlsx` 材料清单，通过「选择/拖入 → 一键整理 → 打开输出文件」三步，产出位号规范、序号连续、用量准确、按 A/B 面分组且含一供二供替代料的整洁 BOM。
 
 ## 为什么做这个工具
 
@@ -24,27 +24,33 @@
 | 正反面识别 | 标题行优先 → 备注辅助 → PCB 层兜底 |
 | 多格式拖入 | `.xls` / `.xlsx`，按魔数识别，文件名前后空格不影响 |
 
-## 快速开始（v1.0.1 双环境通用包）
+## 快速开始（v1.0.1 双环境通用包 · GUI 面板版）
 
 **解压 `BOMStudio_v1.0.1_双环境通用版.zip` 后保持目录结构完整，不要单独搬走 exe。**
 
 | 用法 | 操作 | 适用环境 |
 |---|---|---|
-| 图形界面 | 双击 `BOMStudio.exe` → 原生选文件对话框 → 自动整理 → 弹窗显示导出路径 | 全部 |
-| 拖入整理 | 把 `.xls/.xlsx` 拖到 `拖入整理.bat` 图标上，结果在 `out/` | 全部 |
+| **图形界面（推荐）** | 双击 `BOMStudio.exe` → **直接打开工具面板**（无黑框、无命令行）→ 选择/拖入 → 开始整理 → 打开输出文件 | 全部 |
+| 拖到 exe 图标 | 把 `.xls/.xlsx` 拖到 `BOMStudio.exe` 图标上 → 面板打开并自动填入该文件 | 全部 |
+| 拖入整理（脚本） | 把 `.xls/.xlsx` 拖到 `拖入整理.bat` 图标上，结果在 `out/` | 全部 |
 | 命令行 | `BOMStudio.exe --cli 材料清单.xls --out 输出目录` | 全部 |
 | 直接调白名单 Python | `runtime\python.exe support\main.py --cli 材料清单.xls --out out` | 全部 |
 | 单文件 exe（备用） | `optional\BOMStudio_v1.0.1_win64.exe --cli ...` | **仅未加密设备** |
 
-启动器 `BOMStudio.exe` 自身**绝不读取表格文件**，只负责选文件并把路径透传给
-`runtime\python.exe support\worker.py`。这是刻意设计：企业加密软件按「进程白名单」
-放行，白名单内的 `runtime\python.exe` 读取加密清单时可透明解密（拿到明文 OLE2），
-而未加白的一体化 exe 只能读到密文并报 `E0002`。因此：
+启动器 `BOMStudio.exe` 自身**绝不读取表格文件**：它用标准库起一个只绑定 `127.0.0.1`
+的本地 HTTP 服务，再用系统浏览器的 `--app=` 模式打开无地址栏 / 无标签页的独立窗口
+（视觉上就是原生工具面板）。面板上的「开始整理」只把路径透传给
+`runtime\python.exe support\worker.py`，由白名单 python.exe 完成解析与导出。
+
+这是刻意设计：企业加密软件按「进程白名单」放行，白名单内的 `runtime\python.exe`
+读取加密清单时可透明解密（拿到明文 OLE2），而未加白的一体化 exe 只能读到密文并报 `E0002`。因此：
 
 - **加密电脑 / 未加密设备**：共用同一份双环境包，行为完全一致。
-- `optional/` 里的单文件 exe 只是未加密环境的备用通道；加密电脑上不要用它读原件。
+- 顶层启动器为 `console=False`（双击无黑框、不出命令行）；`--cli` 结果写入 `logs/launcher_cli.log` 备查。
+- `optional/` 里的单文件 exe 保持 `console=True`，仅作为未加密设备的命令行备用；加密电脑上不要用它读原件。
 - 输出一律新建文件，命名 `<原文件名去空格>_整理_v1.xlsx`，绝不改动 `01_原始材料/003/` 原件。
-- 启动器与单文件 exe 均为 `console=True`，CLI 进度与错误提示在控制台可见。
+- GUI 面板零第三方依赖：**不需要 Edge WebView2 Runtime**，Windows 自带的 Edge / Chrome 即可；整理子进程加了 `CREATE_NO_WINDOW`，不会闪黑框。
+- 失败提示明确区分「未选择文件 / 文件不存在 / 缺少运行组件」，窗口保持打开可直接重试。
 
 常用参数：`--no-formula` 只输出标准 9 列；`--version` 查看版本。
 
@@ -58,8 +64,10 @@ bom_studio/
 ├── main.py                         源码入口（GUI / --cli / --version）
 ├── build.spec                      单文件 exe（未加密备用）打包配置
 ├── portable/                       ★ v1.0.1 双环境通用包打包源
-│   ├── BOMStudio.exe                顶层启动器（只转发，不读表格）
-│   ├── launcher.py / launcher.spec  启动器源码与打包配置
+│   ├── BOMStudio.exe                顶层启动器（console=False，只开面板不读表格）
+│   ├── launcher.py / launcher.spec  启动器入口与打包配置
+│   ├── gui_api.py / gui_main.py     面板 API 与本地 HTTP / 浏览器 --app 启动
+│   ├── web/                          index.html + style.css + app.js（fetch 版）
 │   ├── runtime/                     白名单 python.exe（3.12.10）+ 运行库
 │   │   └── python312._pth            必须含 ../support、../support/vendor、import site
 │   ├── support/                     本项目 app/、main.py、worker.py

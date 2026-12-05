@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-"""生成 v1.0.1 双环境通用交付 zip，并刷新 release_manifest.json。
+"""生成 v1.0.1 双环境通用交付 zip（GUI 面板版），并刷新 release_manifest.json。
 
 打包时剔除白名单 runtime 中与本工具无关的第三方包（pywin32/requests/bs4 等），
 体积更小；但**必须保留** ``runtime/python.exe``、``python312._pth``、
-``support/vendor/`` 与顶层 ``BOMStudio.exe``，否则加密电脑无法解密读文件。
+``support/vendor/``、顶层 ``BOMStudio.exe`` 与 ``web/`` 三件套，否则加密电脑
+无法解密读文件、或双击打不开面板。
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ EXCLUDED_DIR_NAMES = {
 EXCLUDED_FILE_NAMES = {
     "PyWin32.chm", "python.cat", "pywin32.pth", "pywin32.version.txt",
     "pythoncom.py", "socks.py", "ada92cb5d92a588d1b93__mypyc.cp312-win_amd64.pyd",
+    "_probe_gui.py",
 }
 
 
@@ -73,7 +75,7 @@ def build_zip() -> Path:
         archive.writestr(
             "optional/说明.txt",
             "单文件 exe 仅作为未加密设备备用。企业加密电脑请用包根目录的 "
-            "BOMStudio.exe / 拖入整理.bat。\n",
+            "BOMStudio.exe（GUI 面板）/ 拖入整理.bat。\n",
         )
     return ZIP_PATH
 
@@ -89,7 +91,10 @@ def write_manifest(zip_path: Path, version: str) -> None:
         "build_time_iso": datetime.now().isoformat(timespec="seconds"),
         "python_runtime": "3.12.10 (whitelisted runtime/python.exe)",
         "commit": "",
-        "notes": "v1.0.1 双环境通用版：顶层启动器只转发，表格 I/O 全在白名单 python.exe 子进程",
+        "notes": (
+            "v1.0.1 双环境通用版（GUI 面板版）：双击 BOMStudio.exe 直接出浏览器 app 面板，"
+            "表格 I/O 全在白名单 runtime/python.exe 子进程；console=False"
+        ),
     }
     MANIFEST_PATH.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -109,6 +114,13 @@ def main() -> int:
         print(f"条目数：{len(names)}")
         for required in (
             "BOMStudio.exe",
+            "gui_api.py",
+            "gui_main.py",
+            "launcher.py",
+            "launcher.spec",
+            "web/index.html",
+            "web/style.css",
+            "web/app.js",
             "runtime/python.exe",
             "runtime/python312._pth",
             "support/worker.py",

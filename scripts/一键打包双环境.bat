@@ -4,7 +4,7 @@ setlocal
 set "ROOT=%~dp0.."
 cd /d "%ROOT%"
 
-echo [1/4] 构建顶层启动器（零第三方依赖，只做转发）...
+echo [1/4] 构建顶层启动器（console=False GUI 面板版，零第三方依赖）...
 python -m PyInstaller portable\launcher.spec --clean --noconfirm --distpath portable\launcher_dist --workpath portable\launcher_build
 if errorlevel 1 goto :fail
 copy /Y "portable\launcher_dist\BOMStudio.exe" "portable\BOMStudio.exe" >nul
