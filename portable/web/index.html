@@ -58,6 +58,17 @@
     </section>
 
     <section class="panel">
+      <h2>辅助设计文件（A/B 面识别，可选）</h2>
+      <p class="drop-hint">拖入网表 / 丝印 CSV / 原理图导出的位号表，用于识别 B 面器件并自动标记；PDF / PCB 二进制暂不支持直接解析，请先在 AD 中导出为 CSV 或网表文本。B 面标记仅在界面显示，不写入 8 列输出文件。</p>
+      <div id="auxDropzone" class="aux-dropzone" tabindex="0" aria-label="拖入辅助设计文件">
+        <div class="drop-text">把 网表 .txt/.net / 丝印 .csv 拖到这里</div>
+        <button id="pickAux" type="button" class="btn btn-secondary btn-small">选择辅助文件</button>
+      </div>
+      <div id="auxInfo" class="file-info">尚未载入辅助文件</div>
+      <div id="auxResult" class="aux-result" hidden></div>
+    </section>
+
+    <section class="panel">
       <h2>整理选项</h2>
       <div class="options">
         <label><input type="checkbox" data-option="merge_ranges" checked> 位号区间合并</label>

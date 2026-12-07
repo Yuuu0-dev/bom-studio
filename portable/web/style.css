@@ -218,3 +218,45 @@ body { padding-bottom: 44px; }
   background: #fafbfc;
   cursor: default;
 }
+
+/* v1.1 第 3 条：辅助设计文件入口与 B 面标记 */
+.aux-dropzone {
+  border: 1px dashed var(--border, #c9d2dc);
+  border-radius: 8px;
+  padding: 14px 16px;
+  text-align: center;
+  background: var(--panel-soft, #f7f9fc);
+  transition: border-color .15s, background .15s;
+}
+.aux-dropzone.dragging {
+  border-color: #2f6fed;
+  background: #eaf2ff;
+}
+.aux-dropzone .drop-text { font-size: 13px; margin-bottom: 8px; }
+.aux-result {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--panel-soft, #f7f9fc);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.aux-summary b { color: #2f6fed; }
+.aux-summary .back-count { color: #c62828; }
+.aux-refs { word-break: break-all; color: var(--text-soft, #5a6674); }
+.aux-note { color: #b26a00; margin-top: 4px; }
+.result-bside {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-left: 3px solid #c62828;
+  background: #fff4f4;
+  font-size: 12px;
+}
+tr.back-side td { background: #fff1f0; }
+tr.back-side td:first-child::after {
+  content: ' B';
+  color: #c62828;
+  font-weight: 700;
+  font-size: 10px;
+  margin-left: 4px;
+}

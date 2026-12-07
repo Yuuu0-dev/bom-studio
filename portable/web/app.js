@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  var state = { path: '', result: null, outputPath: '' };
+  var state = { path: '', result: null, outputPath: '', aux: null };
   var heartbeatTimer = null;
 
   function $(id) { return document.getElementById(id); }
@@ -98,6 +98,114 @@
     $('processBtn').disabled = !state.path;
   }
 
+  /* ---- 辅助设计文件：网表 / 丝印 CSV 的位号与 B 面解析（v1.1 第 3 条） ---- */
+
+  /* 从一段文本里抓位号：C33 / R12 / U5 / D3 / J1，兼容逗号、空格、Tab、换行分隔。 */
+  function extractRefdes(text) {
+    var found = {};
+    var re = /\b([A-Za-z]{1,3}\d{1,5}[A-Za-z]?)\b/g;
+    var m;
+    while ((m = re.exec(text)) !== null) { found[m[1].toUpperCase()] = true; }
+    return Object.keys(found);
+  }
+
+  /* B 面判定：整行含 B面/B 面/BOTTOM/BACK/背面/B_Silk/B.Cu 等标记。 */
+  function isBackSideLine(line) {
+    return /(^|[^A-Za-z])(B\s*面|B面|BOTTOM|BACK|背面|B[_. -]?SILK|B[_. -]?CU)([^A-Za-z]|$)/i.test(line);
+  }
+
+  function parseAuxText(text) {
+    var lines = String(text || '').split(/\r?\n/);
+    var back = {};
+    var front = {};
+    var backLines = 0;
+    lines.forEach(function (line) {
+      if (!line.trim()) { return; }
+      var refs = extractRefdes(line);
+      if (!refs.length) { return; }
+      if (isBackSideLine(line)) {
+        backLines += 1;
+        refs.forEach(function (r) { back[r] = true; });
+      } else {
+        refs.forEach(function (r) { front[r] = true; });
+      }
+    });
+    return {
+      back: Object.keys(back),
+      front: Object.keys(front),
+      backLines: backLines,
+      fileName: ''
+    };
+  }
+
+  function renderAuxResult() {
+    var box = $('auxResult');
+    if (!box) { return; }
+    var aux = state.aux;
+    if (!aux) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    var html = '<div class="aux-summary">识别位号 <b>' + (aux.back.length + aux.front.length) +
+      '</b> 个，其中 <b class="back-count">B 面 ' + aux.back.length + '</b> 个</div>';
+    if (aux.back.length) {
+      html += '<div class="aux-refs"><span>B 面：</span>' + escapeHtml(aux.back.join('、')) + '</div>';
+    }
+    if (aux.note) {
+      html += '<div class="aux-note">' + escapeHtml(aux.note) + '</div>';
+    }
+    box.innerHTML = html;
+  }
+
+  function clearAux() {
+    state.aux = null;
+    if ($('auxInfo')) { $('auxInfo').textContent = '尚未载入辅助文件'; }
+    renderAuxResult();
+  }
+
+  function loadAuxFile(file) {
+    if (!file) { return; }
+    var name = file.name || '';
+    var ext = (name.split('.').pop() || '').toLowerCase();
+    var info = $('auxInfo');
+    if (ext === 'pdf' || ext === 'pcb' || ext === 'pcbdoc' || ext === 'kicad_pcb') {
+      info.textContent = '已选择：' + name;
+      state.aux = {
+        back: [], front: [], backLines: 0, fileName: name,
+        note: '暂不支持直接解析 ' + ext.toUpperCase() +
+          ' 二进制文件；请在 AD / KiCad 中另存为 CSV 或网表文本后重新拖入。'
+      };
+      renderAuxResult();
+      return;
+    }
+    if (typeof FileReader === 'undefined') {
+      info.textContent = '当前浏览器不支持本地文件读取';
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function (event) {
+      var aux = parseAuxText(event.target.result || '');
+      aux.fileName = name;
+      state.aux = aux;
+      info.textContent = '已载入：' + name;
+      renderAuxResult();
+      setStatus('辅助文件已解析：B 面 ' + aux.back.length + ' 个位号');
+    };
+    reader.onerror = function () {
+      info.textContent = '读取失败：' + name;
+    };
+    reader.readAsText(file, 'UTF-8');
+    info.textContent = '正在读取：' + name;
+  }
+
+  function markBackSideRows(rows) {
+    if (!state.aux || !state.aux.back.length || !rows) { return; }
+    var back = {};
+    state.aux.back.forEach(function (r) { back[r] = true; });
+    rows.forEach(function (row) {
+      var refs = extractRefdes(String(row.refdes || ''));
+      row._back = refs.some(function (r) { return back[r]; });
+    });
+  }
+
   function renderPreview(rows) {
     var body = $('previewBody');
     if (!rows || !rows.length) {
@@ -107,7 +215,7 @@
     }
     var html = '';
     rows.forEach(function (row) {
-      var cls = row.row_type === 'ALT' ? ' class="alt"' : '';
+      var cls = row._back ? ' class="back-side"' : (row.row_type === 'ALT' ? ' class="alt"' : '');
       // v1.1：8 列，无面别；基本用量排第 4 且去小数点。
       var qty = (row.qty === '' || row.qty === undefined || row.qty === null)
         ? '' : String(Math.round(Number(row.qty)));
@@ -146,6 +254,11 @@
       html += '<div class="result-warn">提示 ' + warnings.length +
               ' 条（如 W9001 用量已按位号数修正 / W9002 面别冲突）</div>';
     }
+    if (state.aux && state.aux.back.length) {
+      var marked = (state.result && state.result.preview || []).filter(function (r) { return r._back; }).length;
+      html += '<div class="result-bside">B 面标记：辅助文件识别 ' + state.aux.back.length +
+        ' 个位号，本清单命中 <b>' + marked + '</b> 行（仅界面标记，不写入输出文件）</div>';
+    }
     if (message) {
       html += '<div class="result-msg">' + escapeHtml(message) + '</div>';
     }
@@ -163,6 +276,7 @@
     state.result = payload;
     state.outputPath = payload.output_path || '';
     showError('');
+    markBackSideRows(payload.preview);
     renderPreview(payload.preview);
     var stats = payload.stats || {};
     var warnings = payload.warnings || [];
@@ -264,6 +378,36 @@
         showError('打开失败：' + (error.message || String(error)));
       });
     });
+
+    /* 辅助设计文件：选择按钮 + 专属拖拽区。 */
+    var pickAux = $('pickAux');
+    var auxZone = $('auxDropzone');
+    var auxInput = document.createElement('input');
+    auxInput.type = 'file';
+    auxInput.multiple = false;
+    auxInput.accept = '.csv,.txt,.net,.pdf,.pcb,.pcbdoc,.kicad_pcb';
+    auxInput.style.display = 'none';
+    document.body.appendChild(auxInput);
+    auxInput.addEventListener('change', function () {
+      if (auxInput.files && auxInput.files[0]) { loadAuxFile(auxInput.files[0]); }
+      auxInput.value = '';
+    });
+    if (pickAux) {
+      pickAux.addEventListener('click', function () { auxInput.click(); });
+    }
+    if (auxZone) {
+      auxZone.addEventListener('dragover', function (event) {
+        event.preventDefault();
+        auxZone.classList.add('dragging');
+      });
+      auxZone.addEventListener('dragleave', function () { auxZone.classList.remove('dragging'); });
+      auxZone.addEventListener('drop', function (event) {
+        event.preventDefault();
+        auxZone.classList.remove('dragging');
+        var file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+        loadAuxFile(file);
+      });
+    }
 
     var zone = $('dropzone');
     zone.addEventListener('dragover', function (event) {
