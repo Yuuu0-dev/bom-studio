@@ -67,7 +67,7 @@ STATIC_FILES: Dict[str, tuple] = {
 IDLE_TIMEOUT_SECONDS: float = 180.0
 STARTUP_GRACE_SECONDS: float = 90.0
 NO_BROWSER_TIMEOUT_SECONDS: float = 600.0
-MAX_BODY_BYTES: int = 1024 * 1024
+MAX_BODY_BYTES: int = 96 * 1024 * 1024  # 拖入文件走 base64 上传，需容纳数十 MB 的 BOM
 
 
 def resource_dir() -> Path:
@@ -198,6 +198,11 @@ def invoke(api: GuiApi, name: str, args: Sequence[Any]) -> Any:
     """
     if name in ("pick_file", "pick"):
         return api.pick_file()
+    if name == "upload":
+        return api.upload(
+            str(_arg(args, 0, "") or ""),
+            str(_arg(args, 1, "") or ""),
+        )
     if name == "handle_drop":
         return api.handle_drop(str(_arg(args, 0, "") or ""))
     if name == "process":
@@ -328,7 +333,18 @@ class PanelHandler(http.server.BaseHTTPRequestHandler):
             length = 0
         if length <= 0:
             return []
-        raw = self.rfile.read(min(length, MAX_BODY_BYTES))
+        if length > MAX_BODY_BYTES:
+            # 必须把 body 读完，否则 HTTP/1.1 keep-alive 连接会被残留字节污染，
+            # 下一次请求会解析出乱码 JSON。
+            remaining = length
+            while remaining > 0:
+                chunk = self.rfile.read(min(remaining, 1 << 20))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+            self.close_connection = True
+            return []
+        raw = self.rfile.read(length)
         try:
             payload = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):

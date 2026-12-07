@@ -1,10 +1,10 @@
 {
-  "version": "1.2.1",
-  "file": "BOMStudio_v1.2.1_双环境通用版.zip",
-  "sha256": "f381786e8be7a5b4ba7e97b609c10728a6ab391176e65b2d9c258bfaae5bde90",
-  "size_bytes": 35492260,
-  "build_time_iso": "2026-12-07T11:41:36",
+  "version": "1.2.2",
+  "file": "BOMStudio_v1.2.2_双环境通用版.zip",
+  "sha256": "cc1bdb9335e5b66c7c87da391b84f61e954df60ccaf947ba51fb6d1031edfd91",
+  "size_bytes": 35504308,
+  "build_time_iso": "2026-12-07T11:59:58",
   "python_runtime": "3.12.10 (whitelisted runtime/python.exe)",
   "commit": "",
-  "notes": "v1.1.0 双环境通用版：8 列标准输出（无面别/用量整数/替代料 A·B·D·E 合并）、HTML 伪 xls 现存量识别、4 级物料匹配链、GUI 三大数据源入口与拖拽导入；双击 BOMStudio.exe 出浏览器 app 面板，表格 I/O 全在白名单 runtime/python.exe 子进程"
+  "notes": "v1.2.2 真正的拖拽导入：浏览器 FileReader 读内容 → base64 → /api/upload 落盘，拖入即导入不再弹选择框；辅助文件（sch/pdf/pcb/csv/net）自动分流到辅助区；修复 frozen EXE 读不到磁盘 version.py 导致启动崩溃（版本号改为打包时烘焙）；修复 frozen EXE 污染子进程环境导致 runtime/python.exe 退出码 5（子进程环境净化）"
 }

@@ -33,6 +33,7 @@ EXCLUDED_DIR_NAMES = {
     "win32", "pythonwin", "win32comext", "win32com", "pywin32_system32",
     "adodbapi", "isapi", "requests", "bs4", "certifi", "charset_normalizer",
     "urllib3", "idna", "soupsieve", "__pycache__", "logs", "out",
+    "uploads",  # 拖入文件的落盘目录，绝不能打进交付包
     "launcher_dist", "launcher_build",
     "PySocks-1.7.1.dist-info", "pywin32-312.dist-info",
     "beautifulsoup4-4.15.0.dist-info", "certifi-2026.6.17.dist-info",
@@ -44,6 +45,7 @@ EXCLUDED_FILE_NAMES = {
     "PyWin32.chm", "python.cat", "pywin32.pth", "pywin32.version.txt",
     "pythoncom.py", "socks.py", "ada92cb5d92a588d1b93__mypyc.cp312-win_amd64.pyd",
     "_probe_gui.py",
+    "_baked_version.py",  # launcher.spec 生成的构建产物，版本已烘焙进 exe
 }
 
 

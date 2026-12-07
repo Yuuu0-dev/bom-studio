@@ -14,9 +14,29 @@
 """
 
 import os
+import pathlib
+import re
 
 SPEC_DIR = os.path.dirname(os.path.abspath(SPEC))
 WEB_DIR = os.path.join(SPEC_DIR, "web")
+
+# ---------------------------------------------------------------------------
+# 烘焙版本号：frozen 的 BOMStudio.exe 在企业加密电脑上读不到磁盘上的
+# support/app/version.py（非白名单进程拿到的是密文），所以版本号必须在打包时
+# 写进 exe 内部模块 _baked_version，运行时不再碰用户磁盘。
+# ---------------------------------------------------------------------------
+_version_source = pathlib.Path(SPEC_DIR, "support", "app", "version.py").read_text(encoding="utf-8")
+_version_match = re.search(r'VERSION\s*:\s*str\s*=\s*"([^"]+)"', _version_source)
+if _version_match is None:
+    raise SystemExit("launcher.spec: 无法从 support/app/version.py 解析 VERSION")
+_version_text = _version_match.group(1)
+pathlib.Path(SPEC_DIR, "_baked_version.py").write_text(
+    "# -*- coding: utf-8 -*-\n"
+    '"""由 launcher.spec 自动生成，请勿手改；版本唯一真相源仍是 support/app/version.py。"""\n'
+    f'VERSION = "{_version_text}"\n',
+    encoding="utf-8",
+)
+print(f"[launcher.spec] 烘焙版本号 {_version_text}")
 
 analysis = Analysis(
     [os.path.join(SPEC_DIR, "launcher.py")],
@@ -27,7 +47,7 @@ analysis = Analysis(
         (os.path.join(WEB_DIR, "style.css"), "web"),
         (os.path.join(WEB_DIR, "app.js"), "web"),
     ],
-    hiddenimports=[],
+    hiddenimports=["_baked_version"],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

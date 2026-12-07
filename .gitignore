@@ -19,3 +19,10 @@ a.xls
 fresh_input.xlsx
 src/
 tests/packcheck/
+
+# 拖入文件落盘目录与构建产物（不入库）
+portable/uploads/
+portable_trial/uploads/
+_baked_version.py
+launcher_build/
+launcher_dist/

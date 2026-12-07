@@ -57,6 +57,65 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  /* ---------- 拖拽导入（读内容上传，不依赖 file.path） ----------
+   * Edge/Chrome 的 --app 窗口不暴露 File.path，只有文件名 + 内容句柄。
+   * 所以拖入后直接用 FileReader 读字节 → base64 → POST /api/upload，
+   * 后端原样落盘并返回绝对路径，再交给 worker 解析。拖入即导入，不弹选择框。
+   */
+  var AUX_EXT = [
+    'sch', 'schdoc', 'net', 'txt', 'csv', 'pdf', 'pcb', 'pcbdoc',
+    'kicad_pcb', 'kicad_sch', 'dsn', 'asc', 'ipc'
+  ];
+
+  function fileExt(name) {
+    return (String(name || '').split('.').pop() || '').toLowerCase();
+  }
+
+  function readFileAsBase64(file) {
+    return new Promise(function (resolve, reject) {
+      if (typeof FileReader === 'undefined') {
+        reject(new Error('当前浏览器不支持本地文件读取，请改用「选择文件」按钮'));
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function (event) {
+        var bytes = new Uint8Array(event.target.result || new ArrayBuffer(0));
+        // 分块转字符串，避免超长参数导致 apply 抛 RangeError。
+        var chunk = 0x8000;
+        var parts = [];
+        for (var i = 0; i < bytes.length; i += chunk) {
+          parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + chunk)));
+        }
+        try {
+          resolve(btoa(parts.join('')));
+        } catch (error) {
+          reject(new Error('文件内容编码失败：' + (error.message || String(error))));
+        }
+      };
+      reader.onerror = function () {
+        reject(new Error('浏览器读取文件失败（文件可能正被其他程序独占）'));
+      };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  function uploadFile(file, label) {
+    var name = file.name || 'upload.bin';
+    setStatus('正在导入' + label + '：' + name + ' …');
+    return readFileAsBase64(file).then(function (data) {
+      return call('upload', name, data);
+    });
+  }
+
+  /* 上传后校验内容形态：不是表格就给出可执行的下一步，而不是笼统的「读取失败」。 */
+  function describeBadFormat(payload, label) {
+    var kind = payload && payload.format;
+    if (kind === 'xls' || kind === 'xlsx' || kind === 'html_xls') { return ''; }
+    return '拖入的' + label + '内容不是可识别的表格（' + (kind || 'unknown') + '）。\n' +
+      '若文件被企业加密软件保护、浏览器无权读取，请改点右侧「选择文件」按钮导入；\n' +
+      '若这是原理图 / 网表 / PCB / 丝印文件，请拖到下方「辅助设计文件」区域。';
+  }
+
   function optionsFromForm() {
     var options = {};
     document.querySelectorAll('[data-option]').forEach(function (input) {
@@ -357,35 +416,27 @@
         event.preventDefault();
         zone.classList.remove('dragging');
         var file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
-        var path = file && (file.path || '');
-        if (!path) {
-          // 浏览器 app 窗口出于安全不暴露 file.path；自动弹出原生选文件框，
-          // 让"拖一下"就能接着选到真实文件，避免用户以为拖拽没实现。
-          setStatus('浏览器不提供完整路径，已为你打开「' + label + '」选择框…');
-          call('pick_file').then(function (picked) {
-            if (picked) {
-              input.value = picked;
-              setStatus(label + '已设置：' + picked.split(/[\\/]/).pop());
-            } else {
-              setStatus('未选择' + label + '，窗口保持打开');
-            }
-          }).catch(function (error) {
-            showError('打开选择框失败：' + (error.message || String(error)));
-          });
+        if (!file) {
+          setStatus('未检测到拖入的文件，窗口保持打开');
           return;
         }
         showError('');
-        // 复用后端 handle_drop 做存在性/格式校验，但只填入本输入框，不改主 BOM 文件。
-        call('handle_drop', path).then(function (payload) {
-          if (payload && payload.ok) {
-            input.value = payload.path || path;
-            setStatus(label + '已拖入：' + path.split(/[\\/]/).pop());
-          } else {
-            showError(label + '拖入失败：' +
-              ((payload && payload.message) || '文件不可读'));
+        uploadFile(file, label).then(function (payload) {
+          if (!payload || !payload.ok) {
+            showError(label + '导入失败：' + ((payload && payload.message) || '未知错误'));
+            return;
           }
+          var bad = describeBadFormat(payload, label);
+          if (bad) {
+            input.value = '';
+            showError(bad);
+            setStatus(label + '导入失败：内容不是表格');
+            return;
+          }
+          input.value = payload.path;
+          setStatus(label + '已拖入：' + payload.name + '（' + payload.size + ' 字节）');
         }).catch(function (error) {
-          showError(label + '拖入校验失败：' + (error.message || String(error)));
+          showError(label + '拖入失败：' + (error.message || String(error)));
         });
       });
     }
@@ -468,34 +519,34 @@
       event.preventDefault();
       zone.classList.remove('dragging');
       var file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
-      var path = file && (file.path || '');
-      if (!path) {
-        // 浏览器 app 窗口不暴露 file.path：自动打开原生选文件框完成导入。
-        setStatus('浏览器不提供完整路径，已为你打开文件选择框…');
-        call('pick_file').then(function (picked) {
-          if (picked) {
-            setFile(picked);
-            $('pathInput').value = picked;
-            setStatus('已选择：' + picked.split(/[\\/]/).pop() + '，点击「开始整理」');
-          } else {
-            setStatus('未选择文件，窗口保持打开，可重试');
-          }
-        }).catch(function (error) {
-          showError('打开文件选择框失败：' + (error.message || String(error)));
-        });
+      if (!file) {
+        setStatus('未检测到拖入的文件，窗口保持打开，可重试');
         return;
       }
       showError('');
-      call('handle_drop', path).then(function (payload) {
-        if (payload && payload.ok) {
-          setFile(payload.path);
-          $('pathInput').value = payload.path;
-          setStatus(payload.message || '已载入文件，点击「开始整理」');
-        } else {
-          showError(payload && payload.message ? payload.message : '拖入失败');
+      // 原理图 / 网表 / PCB / 丝印 / PDF 属于辅助设计文件：自动分流到辅助区，
+      // 不再当成 BOM 主文件去解析（这正是之前「文件读取失败」的主因之一）。
+      if (AUX_EXT.indexOf(fileExt(file.name)) >= 0) {
+        loadAuxFile(file);
+        setStatus('已识别为辅助设计文件：' + file.name + '（已送入下方辅助区）');
+        return;
+      }
+      uploadFile(file, ' BOM 文件').then(function (payload) {
+        if (!payload || !payload.ok) {
+          showError('拖入失败：' + ((payload && payload.message) || '未知错误'));
+          return;
         }
+        var bad = describeBadFormat(payload, ' BOM 文件');
+        if (bad) {
+          showError(bad);
+          setStatus('拖入失败：内容不是表格');
+          return;
+        }
+        setFile(payload.path);
+        $('pathInput').value = payload.path;
+        setStatus('已拖入：' + payload.name + '，点击「开始整理」');
       }).catch(function (error) {
-        showError('拖入校验失败：' + (error.message || String(error)));
+        showError('拖入失败：' + (error.message || String(error)));
       });
     });
   }

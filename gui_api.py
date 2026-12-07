@@ -22,12 +22,15 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 import ctypes
 import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 from ctypes import wintypes
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -41,6 +44,56 @@ MB_ICONINFORMATION: int = 0x00000040
 MB_ICONERROR: int = 0x00000010
 
 _VERSION_PATTERN = re.compile(r'^VERSION\s*:\s*str\s*=\s*"([^"]+)"', re.MULTILINE)
+_UNSAFE_NAME_PATTERN = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
+
+# 内容特征（魔数）优先于扩展名与表头——外部数据兼容性 L04：
+# 交付现场大量存在「扩展名是 .xls、内容其实是 HTML 表格」的伪 xls。
+_OLE2_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+_ZIP_MAGIC = b"PK\x03\x04"
+
+
+def sniff_format(head: bytes) -> str:
+    """按内容判断文件形态；返回 ``xls`` / ``xlsx`` / ``html_xls`` / ``text`` / ``unknown``。"""
+    if head.startswith(_OLE2_MAGIC):
+        return "xls"
+    if head.startswith(_ZIP_MAGIC) or head.startswith(b"PK\x05\x06"):
+        return "xlsx"
+    probe = head[:2048].lstrip(b"\xef\xbb\xbf").lower()
+    if probe.startswith(b"<html") or probe.startswith(b"<!doctype html") or b"<table" in probe:
+        return "html_xls"
+    if not head:
+        return "unknown"
+    try:
+        head.decode("utf-8")
+    except UnicodeDecodeError:
+        return "unknown"
+    return "text"
+
+
+def safe_file_name(name: str) -> str:
+    """去掉路径与 Windows 非法字符，保留原文件名（后缀决定 worker 的读取分支）。"""
+    base = Path(str(name or "").replace("\\", "/")).name
+    cleaned = _UNSAFE_NAME_PATTERN.sub("_", base).strip().strip(".")
+    return cleaned or "upload.bin"
+
+
+def uploads_dir(root: Path) -> Path:
+    """拖入文件的落盘目录：优先包内 ``uploads/``，不可写时退回系统临时目录。
+
+    包内目录的好处是「拖进去的文件」与交付包同盘、便于排查；企业电脑若把
+    交付包放在只读位置（网络盘 / 受控目录），必须能退回临时目录，否则拖拽
+    会在最后一步失败并被误判成「读取失败」。
+    """
+    for candidate in (root / "uploads", Path(tempfile.gettempdir()) / "BOMStudio_uploads"):
+        try:
+            candidate.mkdir(parents=True, exist_ok=True)
+            probe = candidate / ".write_probe"
+            probe.write_bytes(b"ok")
+            probe.unlink()
+            return candidate
+        except OSError:
+            continue
+    raise OSError("找不到可写目录存放拖入的文件")
 
 
 def package_root() -> Path:
@@ -55,16 +108,33 @@ def package_root() -> Path:
 
 
 def read_version(root: Path) -> str:
-    """从 ``support/app/version.py`` 纯文本读取版本号，绝不 import app.*。
+    """返回版本号，**任何情况下都不抛异常**（启动器崩了窗口就起不来）。
 
-    启动器保持极小体积、零第三方依赖，也不把 openpyxl/xlrd 带进 exe。
+    两条来源，按可靠性排序：
+
+    1. 打包时烘焙的 ``_baked_version``（仅 frozen 生效）。必须走这条：
+       企业加密/DLP 电脑只放行白名单进程，``BOMStudio.exe`` 读磁盘上的
+       ``support/app/version.py`` 拿到的是**密文**（实测首字节 0x88），
+       ``read_text(encoding="utf-8")`` 直接 UnicodeDecodeError，
+       v1.2.2 之前的启动器会在这里崩溃、窗口根本打不开。
+    2. 源码调试时从 ``support/app/version.py`` 纯文本正则取号，不 import app.*，
+       避免把 openpyxl/xlrd 带进 exe。
     """
+    if getattr(sys, "frozen", False):
+        try:
+            import _baked_version  # type: ignore[import-not-found]
+
+            baked = str(getattr(_baked_version, "VERSION", "") or "").strip()
+            if baked:
+                return baked
+        except Exception:  # noqa: BLE001 - 缺模块只是退回读盘，不能影响启动
+            pass
     try:
         source = (root / "support" / "app" / "version.py").read_text(encoding="utf-8")
         match = _VERSION_PATTERN.search(source)
         if match:
             return match.group(1)
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         pass
     return "1.0.1"
 
@@ -95,6 +165,42 @@ def no_window_flags() -> int:
     if sys.platform != "win32":
         return 0
     return int(getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000))
+
+
+def worker_env() -> Dict[str, str]:
+    """给白名单子进程一份干净环境，剔除 PyInstaller 冻结进程注入的变量。
+
+    实测现象：frozen 的 ``BOMStudio.exe`` 直接 spawn ``runtime/python.exe`` 时，
+    子进程**无任何 stdout/stderr、退出码 5**——解释器根本没起来。原因是
+    PyInstaller onefile 的引导器会为自身设置 ``PYTHONHOME`` / ``PYTHONPATH`` /
+    ``PYTHONEXECUTABLE`` 等变量，子进程继承后用这些路径初始化失败。
+    同一个命令从普通 python 父进程发起则完全正常。
+
+    这里只保留系统环境并强制 UTF-8 输出，既不改变白名单身份（进程名仍是
+    ``runtime/python.exe``），也不影响 DLP 放行。
+    """
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("PYTHON")}
+    env.pop("_MEIPASS", None)
+    env.pop("_MEIPASS2", None)
+    env.pop("PYINSTALLER_CONFIG_DIR", None)
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONUTF8"] = "1"
+    return env
+
+
+def write_worker_log(root: Path, record: Dict[str, Any]) -> None:
+    """把子进程失败现场落盘到 ``logs/worker_last_error.log``，便于事后追溯。
+
+    只记命令、退出码与 stdout/stderr 末尾，不记物料明细（避免泄露清单内容）。
+    写盘失败静默忽略——诊断日志不能反过来影响主流程。
+    """
+    try:
+        log_dir = root / "logs"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        with (log_dir / "worker_last_error.log").open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
 
 
 class _OpenFileNameW(ctypes.Structure):
@@ -245,6 +351,7 @@ def run_worker(
         completed = subprocess.run(
             command,
             cwd=str(root),
+            env=worker_env(),
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -282,12 +389,23 @@ def run_worker(
     detail = [ln.strip() for ln in
               ((completed.stdout or "") + "\n" + (completed.stderr or "")).splitlines()
               if ln.strip()]
-    tail = detail[-1] if detail else f"退出码 {completed.returncode}"
+    tail = detail[-1] if detail else f"退出码 {completed.returncode}（子进程无任何输出）"
+    write_worker_log(
+        root,
+        {
+            "command": command,
+            "cwd": str(root),
+            "returncode": completed.returncode,
+            "stdout_tail": (completed.stdout or "")[-2000:],
+            "stderr_tail": (completed.stderr or "")[-2000:],
+        },
+    )
     return {
         "ok": False,
         "code": "E0003_WORKER_NO_RESULT",
         "message": f"整理进程未返回有效结果：{tail}。若拖入的是原理图/网表/PDF/PCB 等辅助文件，"
-                   f"请拖到「辅助设计文件」区；主整理区仅接受 .xls / .xlsx 材料清单。",
+                   f"请拖到「辅助设计文件」区；主整理区仅接受 .xls / .xlsx 材料清单。"
+                   f"\n详细现场已写入 logs/worker_last_error.log。",
         "output_path": "",
     }
 
@@ -323,6 +441,70 @@ class GuiApi:
         if selected:
             self.current_path = selected
         return selected
+
+    def upload(self, file_name: str = "", data_base64: str = "") -> Dict[str, Any]:
+        """接收浏览器拖入的文件**内容**并落盘，返回可直接交给 worker 的绝对路径。
+
+        为什么需要它：Edge / Chrome 的 ``--app=`` 窗口出于安全**不暴露
+        ``File.path``**，HTML5 拖拽只能拿到 ``File`` 对象（文件名 + 内容句柄）。
+        过去拿不到路径就退化成「自动弹选择框」，等于拖拽没做。所以这里改成
+        前端用 ``FileReader.readAsArrayBuffer`` 读内容 → base64 → POST 上传，
+        后端原样写盘并保留原文件名，拖入即导入。
+
+        进程边界仍然成立：本方法只把**浏览器交来的字节**写盘，不 open/read
+        任何磁盘上已存在的 xls/xlsx；真正的表格解析仍在白名单
+        ``runtime/python.exe`` 子进程里完成。
+        """
+        name = safe_file_name(file_name)
+        payload_text = re.sub(r"\s+", "", str(data_base64 or ""))
+        if not payload_text:
+            return {
+                "ok": False,
+                "code": "E0004_UPLOAD_EMPTY",
+                "message": f"拖入的文件是空的：{name}\n请确认文件已保存且未被其他程序独占。",
+                "path": "",
+            }
+        try:
+            # validate=True：纯非法字符（如 "!!!"）必须报错，而不是静默解出空字节，
+            # 否则用户会看到「文件是空的」这种误导文案。
+            raw = base64.b64decode(payload_text, validate=True)
+        except (binascii.Error, ValueError) as exc:
+            return {
+                "ok": False,
+                "code": "E0004_UPLOAD_DECODE",
+                "message": f"拖入的文件内容无法解码：{exc}\n请重新拖入一次。",
+                "path": "",
+            }
+        if not raw:
+            return {
+                "ok": False,
+                "code": "E0004_UPLOAD_EMPTY",
+                "message": f"拖入的文件是空的：{name}\n请确认文件已保存且未被其他程序独占。",
+                "path": "",
+            }
+        try:
+            target = uploads_dir(self.root) / name
+            target.write_bytes(raw)
+        except OSError as exc:
+            return {
+                "ok": False,
+                "code": "E0004_UPLOAD_WRITE",
+                "message": (
+                    f"拖入的文件无法写入临时目录：{exc}\n"
+                    "请把交付包解压到本地可写目录（如桌面）后重试。"
+                ),
+                "path": "",
+            }
+
+        kind = sniff_format(raw)
+        return {
+            "ok": True,
+            "path": str(target),
+            "name": name,
+            "size": len(raw),
+            "format": kind,
+            "message": f"已拖入：{name}（{len(raw)} 字节）",
+        }
 
     def handle_drop(self, file_path: str) -> Dict[str, Any]:
         """HTML5 拖拽回调；路径无效时返回明确中文文案。"""
