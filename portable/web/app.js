@@ -359,9 +359,19 @@
         var file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
         var path = file && (file.path || '');
         if (!path) {
-          showError(label + '拖拽未拿到完整路径（只拿到「' +
-            (file && file.name ? file.name : '未知') +
-            '」）。请点击「选择」或把完整路径粘贴到输入框。');
+          // 浏览器 app 窗口出于安全不暴露 file.path；自动弹出原生选文件框，
+          // 让"拖一下"就能接着选到真实文件，避免用户以为拖拽没实现。
+          setStatus('浏览器不提供完整路径，已为你打开「' + label + '」选择框…');
+          call('pick_file').then(function (picked) {
+            if (picked) {
+              input.value = picked;
+              setStatus(label + '已设置：' + picked.split(/[\\/]/).pop());
+            } else {
+              setStatus('未选择' + label + '，窗口保持打开');
+            }
+          }).catch(function (error) {
+            showError('打开选择框失败：' + (error.message || String(error)));
+          });
           return;
         }
         showError('');
@@ -460,8 +470,19 @@
       var file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
       var path = file && (file.path || '');
       if (!path) {
-        showError('浏览器未暴露完整路径（只拿到「' + (file && file.name ? file.name : '未知文件名') +
-          '」）。请点击「选择文件」，或把完整路径粘贴到上方输入框后点「使用此路径」。');
+        // 浏览器 app 窗口不暴露 file.path：自动打开原生选文件框完成导入。
+        setStatus('浏览器不提供完整路径，已为你打开文件选择框…');
+        call('pick_file').then(function (picked) {
+          if (picked) {
+            setFile(picked);
+            $('pathInput').value = picked;
+            setStatus('已选择：' + picked.split(/[\\/]/).pop() + '，点击「开始整理」');
+          } else {
+            setStatus('未选择文件，窗口保持打开，可重试');
+          }
+        }).catch(function (error) {
+          showError('打开文件选择框失败：' + (error.message || String(error)));
+        });
         return;
       }
       showError('');

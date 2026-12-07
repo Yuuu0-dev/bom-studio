@@ -260,20 +260,34 @@ def run_worker(
             "output_path": "",
         }
 
-    for line in reversed((completed.stdout or "").splitlines()):
-        line = line.strip()
-        if line.startswith("{") and line.endswith("}"):
+    # 稳健解析：worker 可能把日志写到 stdout，JSON 不一定恰好是最后一行、
+    # 也不一定严格以 } 收尾（例如被截断）。逐行宽松匹配最后一个合法 JSON 对象。
+    stdout_lines = (completed.stdout or "").splitlines()
+    found: Optional[Dict[str, Any]] = None
+    for line in reversed(stdout_lines):
+        candidate = line.strip()
+        start = candidate.find("{")
+        end = candidate.rfind("}")
+        if start >= 0 and end > start:
             try:
-                payload = json.loads(line)
-                if isinstance(payload, dict):
-                    return payload
+                payload = json.loads(candidate[start:end + 1])
+                if isinstance(payload, dict) and "ok" in payload:
+                    found = payload
+                    break
             except json.JSONDecodeError:
                 continue
-    detail = (completed.stderr or "").strip().splitlines()
+    if found is not None:
+        return found
+    # 没有 JSON：把 stdout/stderr 的真实末尾带出来，避免只显示"未返回有效结果"。
+    detail = [ln.strip() for ln in
+              ((completed.stdout or "") + "\n" + (completed.stderr or "")).splitlines()
+              if ln.strip()]
+    tail = detail[-1] if detail else f"退出码 {completed.returncode}"
     return {
         "ok": False,
         "code": "E0003_WORKER_NO_RESULT",
-        "message": "整理进程未返回有效结果" + (f"：{detail[-1]}" if detail else "") + "，请重试。",
+        "message": f"整理进程未返回有效结果：{tail}。若拖入的是原理图/网表/PDF/PCB 等辅助文件，"
+                   f"请拖到「辅助设计文件」区；主整理区仅接受 .xls / .xlsx 材料清单。",
         "output_path": "",
     }
 
