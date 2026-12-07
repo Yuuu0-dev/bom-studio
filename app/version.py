@@ -5,9 +5,9 @@ CLI ``--version``、WebView「关于」、打包产物命名、manifest 都读�
 避免多处硬编码导致版本漂移（ARCH §8.4 / R13）。
 """
 
-VERSION: str = "1.0.1"
+VERSION: str = "1.1.0"
 __version__: str = VERSION
-BUILD_DATE: str = "2026-12-05"
+BUILD_DATE: str = "2026-12-07"
 GIT_TAG: str = f"v{VERSION}"
 RELEASE_EXE: str = f"BOMStudio_v{VERSION}_win64.exe"
 APP_TITLE: str = f"BOM 清单整理工具  v{VERSION}"

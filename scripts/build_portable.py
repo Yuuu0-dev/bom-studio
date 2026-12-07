@@ -17,7 +17,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PORTABLE = ROOT / "portable"
-ZIP_PATH = ROOT.parent / "BOMStudio_v1.0.1_双环境通用版.zip"
+
+def _version() -> str:
+    import re
+    src = (ROOT / "app" / "version.py").read_text(encoding="utf-8")
+    m = re.search(r'^VERSION\s*:\s*str\s*=\s*"([^"]+)"', src, re.MULTILINE)
+    return m.group(1) if m else "1.0.1"
+
+VERSION = _version()
+ZIP_PATH = ROOT.parent / f"BOMStudio_v{VERSION}_双环境通用版.zip"
 MANIFEST_PATH = ROOT / "release_manifest.json"
 
 # 这些目录来自 V41 运行时的供应商/COM 组件，本工具完全不用。
@@ -92,8 +100,9 @@ def write_manifest(zip_path: Path, version: str) -> None:
         "python_runtime": "3.12.10 (whitelisted runtime/python.exe)",
         "commit": "",
         "notes": (
-            "v1.0.1 双环境通用版（GUI 面板版）：双击 BOMStudio.exe 直接出浏览器 app 面板，"
-            "表格 I/O 全在白名单 runtime/python.exe 子进程；console=False"
+            "v1.1.0 双环境通用版：8 列标准输出（无面别/用量整数/替代料 A·B·D·E 合并）、"
+            "HTML 伪 xls 现存量识别、4 级物料匹配链、GUI 三大数据源入口与拖拽导入；"
+            "双击 BOMStudio.exe 出浏览器 app 面板，表格 I/O 全在白名单 runtime/python.exe 子进程"
         ),
     }
     MANIFEST_PATH.write_text(
@@ -124,6 +133,8 @@ def main() -> int:
             "runtime/python.exe",
             "runtime/python312._pth",
             "support/worker.py",
+            "support/app/core/html_xls_reader.py",
+            "support/app/core/material_matcher.py",
             "support/vendor/xlrd/__init__.py",
             "拖入整理.bat",
             "README.md",

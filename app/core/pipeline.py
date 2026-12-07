@@ -81,6 +81,9 @@ class BomStudioService:
         rows, skipped_invalid = self._build_rows(raw, cmap)
         rows = AltLinker().link(rows, cmap) if self.options.alt_link else rows
 
+        # v1.1：若提供现存量/仓库材料表，按 4 级链规范化子件名称与规格。
+        match_stats = self._apply_material_matching(rows)
+
         document = BomDocument(
             source_path=str(path),
             format=fmt,
@@ -96,6 +99,7 @@ class BomStudioService:
                 # 伪行（签字 + 位号形态不合法）聚合成一条 W9004，避免逐行刷屏。
                 "skipped_signature_count": len(raw.signature_rows) + skipped_invalid,
                 "merged_filled_cells": int(raw.meta.get("merged_filled_cells", 0)),
+                "material_match": match_stats,
             },
         )
 
@@ -119,8 +123,13 @@ class BomStudioService:
         )
         return ProcessResult(document=document, warnings=warnings, stats=stats, ok=True)
 
-    def export(self, result: ProcessResult, path: str = "") -> str:
-        """把结果写出为新 xlsx；绝不覆盖原件。"""
+    def export(self, result: ProcessResult, path: str = "", standard_v11: bool = False,
+               meta: Optional[Dict[str, Any]] = None) -> str:
+        """把结果写出为新 xlsx；绝不覆盖原件。
+
+        standard_v11=True 走 v1.1 标准 8 列（无面别/用量整数/替代料合并）；
+        默认 False 保留 v1.0 路径，确保既有回归测试不受影响。
+        """
         if result.document is None:
             raise AppError(ErrorCode.E5001_EXPORT_WRITE_FAILED, detail={"stage": "no_document"})
 
@@ -143,7 +152,9 @@ class BomStudioService:
 
         writer = BomWriter()
         try:
-            if self.options.formula_enhanced:
+            if standard_v11:
+                written = writer.write_v11(result.document, target, meta)
+            elif self.options.formula_enhanced:
                 written = writer.write_formula_enhanced(result.document, target)
             else:
                 written = writer.write_static(result.document, target)
@@ -157,6 +168,80 @@ class BomStudioService:
         return written
 
     # ---------- 内部实现 ----------
+    def _apply_material_matching(self, rows: List[BomRow]) -> Dict[str, int]:
+        """v1.1：按 4 级链规范化每行的子件名称/子件规格。
+
+        仅在显式提供 stock_path / catalog_path 时启用；否则原样返回（v1.0 行为）。
+        主供行与替代料行都参与匹配（替代料也有自己的编码/规格）。
+        """
+        stats = {"enabled": 0, "l1": 0, "l2": 0, "l3": 0, "l4": 0}
+        stock_path = str(getattr(self.options, "stock_path", "") or "").strip()
+        catalog_path = str(getattr(self.options, "catalog_path", "") or "").strip()
+        if not stock_path and not catalog_path:
+            return stats
+        try:
+            from app.core.format_detector import FormatDetector
+            from app.core.sheet_reader import SheetReader
+            from app.core.material_matcher import (
+                StockIndex, CatalogIndex, match_material,
+            )
+
+            stock: Optional[Any] = None
+            catalog: Optional[Any] = None
+            if stock_path:
+                sraw = SheetReader().read(stock_path, FormatDetector().detect(stock_path))
+                stock = StockIndex.from_raw_values(sraw.values, header_row=1)
+            if catalog_path:
+                # 仓库材料表 xlsx：按内容特征选含「存货编码」且数据行最多的 sheet。
+                craw = self._read_catalog_sheet(catalog_path)
+                if craw is not None:
+                    catalog = CatalogIndex.from_raw_values(craw)
+        except Exception as exc:  # noqa: BLE001 - 匹配源异常不阻断主整理
+            logger.warning("material_match_index_failed err=%s", type(exc).__name__)
+            return stats
+
+        stats["enabled"] = 1
+        for row in rows:
+            if row.row_type not in (RowType.MAIN, RowType.ALT):
+                continue
+            result = match_material(row.code, row.name, row.spec, stock, catalog)
+            # 只覆盖名称/规格；编码保持源值不动。
+            row.name = result.name
+            row.spec = result.spec
+            key = f"l{result.level}"
+            if key in stats:
+                stats[key] += 1
+        logger.info(
+            "material_matched l1=%d l2=%d l3=%d l4=%d",
+            stats["l1"], stats["l2"], stats["l3"], stats["l4"],
+        )
+        return stats
+
+    @staticmethod
+    def _read_catalog_sheet(path: str) -> Optional[List[List[str]]]:
+        """读取仓库材料表中含「存货编码」且数据行最多的 sheet（按内容特征定位）。"""
+        try:
+            from openpyxl import load_workbook
+            wb = load_workbook(filename=str(path), read_only=True, data_only=True)
+            best: Optional[List[List[str]]] = None
+            try:
+                for ws in wb.worksheets:
+                    values: List[List[str]] = []
+                    hit = False
+                    for row in ws.iter_rows(values_only=True):
+                        cells = ["" if v is None else str(v).strip() for v in row]
+                        values.append(cells)
+                        if any("存货编码" in c for c in cells) and len(values) <= 5:
+                            hit = True
+                    if hit and (best is None or len(values) > len(best)):
+                        best = values
+            finally:
+                wb.close()
+            return best
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("catalog_read_failed err=%s", type(exc).__name__)
+            return None
+
     def _build_rows(self, raw: RawSheet, cmap: ColumnMap) -> Tuple[List[BomRow], int]:
         """把原始单元格转成 BomRow；返回 (行列表, 因位号形态非法跳过的伪行数)。"""
         rows: List[BomRow] = []
@@ -168,6 +253,10 @@ class BomStudioService:
         )
         row_sides: Dict[int, Any] = dict(raw.meta.get("row_sides", {}))
         multilayer = set(raw.meta.get("multilayer_rows", []))
+        # v1.1：合并带下来的虚值坐标。规范清单里替代料行的序号/代号与主供行
+        # 纵向合并（A25:A26/B25:B26），填充后的值不是该行自身的，必须还原为空，
+        # 才能被 AltLinker 判为替代料并做 A/B/D/E 合并。
+        filled_coords = set(raw.meta.get("merged_filled_coords", set()))
         header_row = cmap.header_row
 
         # 表头之前的所有行（公司名/版本/文件编号/A 面标题）都不是物料行。
@@ -188,6 +277,14 @@ class BomStudioService:
 
             code = cell("CODE")
             refdes_text = cell("REF_DES")
+            # 合并虚值还原：代号/序号列若是被合并填充的，视为该行无自身位号/序号。
+            refdes_col = cmap.get("REF_DES")
+            seq_col = cmap.get("SEQ")
+            if refdes_col is not None and (index, refdes_col) in filled_coords:
+                refdes_text = ""
+            seq_text_source = cell("SEQ")
+            if seq_col is not None and (index, seq_col) in filled_coords:
+                seq_text_source = ""
             name = cell("NAME")
             spec = cell("SPEC")
             note = cell("NOTE")
@@ -229,7 +326,7 @@ class BomStudioService:
                 name=name,
                 spec=spec,
                 note=note,
-                source_seq_text=cell("SEQ"),
+                source_seq_text=seq_text_source,
                 source_refdes_text=refdes_text,
                 source_qty=parse_number(cell("QTY")) or 0.0,
             )

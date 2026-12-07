@@ -28,6 +28,10 @@ class MergedResolver:
         values = [row + [""] * (width - len(row)) for row in values]
 
         filled_cells = 0
+        # v1.1：记录被合并"带下来"的虚值坐标 (row, col)。这些值不是该行自身的
+        # 序号/位号，pipeline 需据此把 source_seq_text/source_refdes_text 置空，
+        # 否则规范清单里的替代料行（A/B 列与主供合并）会被误判成主供行。
+        filled_coords: Set[tuple] = set()
         for rlo, rhi, clo, chi in raw.merged_ranges:
             top = rlo
             left = clo
@@ -44,6 +48,7 @@ class MergedResolver:
                     if not values[row_index][col_index]:
                         values[row_index][col_index] = anchor
                         filled_cells += 1
+                        filled_coords.add((row_index, col_index))
 
         title_rows: Set[int] = set()
         signature_rows: Set[int] = set()
@@ -111,6 +116,7 @@ class MergedResolver:
         result.meta["signature_rows"] = sorted(signature_rows)
         result.meta["meta_rows"] = sorted(meta_rows)
         result.meta["merged_filled_cells"] = filled_cells
+        result.meta["merged_filled_coords"] = filled_coords
         logger.info(
             "merged_resolved rows=%d filled=%d titles=%d signatures=%d meta=%d",
             len(values), filled_cells, len(title_rows), len(signature_rows), len(meta_rows),

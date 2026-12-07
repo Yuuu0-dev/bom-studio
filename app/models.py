@@ -378,6 +378,9 @@ class ProcessOptions:
     alt_link: bool = True
     formula_enhanced: bool = True
     output_dir: str = ""
+    # v1.1：物料匹配数据源（现存量 = 第一匹配源；仓库材料表 = 仅编码补查）。
+    stock_path: str = ""
+    catalog_path: str = ""
 
     @classmethod
     def from_dict(cls, data: Optional[Dict[str, Any]]) -> "ProcessOptions":
@@ -388,6 +391,7 @@ class ProcessOptions:
         for key in (
             "merge_ranges", "english_comma", "renumber", "qty_recompute",
             "side_split", "alt_link", "formula_enhanced", "output_dir",
+            "stock_path", "catalog_path",
         ):
             if key in data and data[key] is not None:
                 setattr(options, key, data[key])
@@ -404,6 +408,8 @@ class ProcessOptions:
             "alt_link": self.alt_link,
             "formula_enhanced": self.formula_enhanced,
             "output_dir": self.output_dir,
+            "stock_path": self.stock_path,
+            "catalog_path": self.catalog_path,
         }
 
 

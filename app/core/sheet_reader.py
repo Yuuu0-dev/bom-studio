@@ -32,6 +32,9 @@ class SheetReader:
             return self._read_xls(path)
         if fmt == "xlsx":
             return self._read_xlsx(path)
+        if fmt == "html_xls":
+            from app.core.html_xls_reader import read_html_xls
+            return read_html_xls(path)
         raise AppError(ErrorCode.E0002_UNSUPPORTED_FORMAT, detail={"fmt": str(fmt)})
 
     def _read_xlsx(self, path: str) -> RawSheet:

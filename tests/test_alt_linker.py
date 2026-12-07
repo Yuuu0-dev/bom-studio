@@ -114,8 +114,19 @@ class TestSignatureDistinction:
         assert rows[0].row_type is row_type
 
     def test_empty_code_row_not_alt(self, cmap):
-        """空序号+空代号但无编码 → 不判 ALT（签字/空行特征）。"""
+        """v1.1：空序号+空代号+无编码但有名称/规格 → 判 ALT（规范清单替代料形态）。
+
+        规范清单（XT-2625-Z）中 r33/r35/r47/r66 等替代料行子件编码为空，
+        但保留了子件名称与规格；这类行必须判 ALT 才能在主供/替代料之间合并
+        A/B/D/E 列。真正不判 ALT 的是"完全无物料内容"的空行与签字行。
+        """
         row = _candidate(3, code="")
+        rows = AltLinker().link([row], cmap)
+        assert rows[0].row_type is RowType.ALT
+
+    def test_fully_blank_row_not_alt(self, cmap):
+        """空序号+空代号+无任何物料内容 → 不判 ALT。"""
+        row = _candidate(3, code="", name="", spec="")
         rows = AltLinker().link([row], cmap)
         assert rows[0].row_type is RowType.MAIN
 

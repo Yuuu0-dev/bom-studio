@@ -7,8 +7,10 @@
 
 from __future__ import annotations
 
+import re
 from typing import List, Optional
 
+from app.config import SIGNATURE_PATTERN
 from app.errors import ErrorCode, warning
 from app.logging_conf import get_logger
 from app.models import AltMaterial, BomRow, ColumnMap, RowType
@@ -75,9 +77,23 @@ class AltLinker:
             and seq_text == str(last_main.source_seq_text or "").strip()
         )
         refdes_empty = not str(row.source_refdes_text or "").strip()
+        # v1.1：规范清单中大量替代料行的子件编码也为空（如 r33/r35/r47/r66），
+        # 不能再以"编码非空"作为硬性条件。判定改为"无独立序号 + 无独立位号 +
+        # 有物料内容"，但必须排除签字/表头文字（这些即使无编码也不是替代料）。
         code_col = cmap.get("CODE")
-        code_present = bool(row.code.strip()) and code_col is not None
-        return (seq_empty or seq_duplicate) and refdes_empty and code_present
+        name_text = str(row.name or "").strip()
+        spec_text = str(row.spec or "").strip()
+        signature_like = bool(re.search(SIGNATURE_PATTERN, name_text)) or bool(
+            re.search(SIGNATURE_PATTERN, spec_text)
+        )
+        has_material = any(str(value or "").strip() for value in (row.code, row.name, row.spec))
+        return (
+            (seq_empty or seq_duplicate)
+            and refdes_empty
+            and has_material
+            and not signature_like
+            and code_col is not None
+        )
 
     @staticmethod
     def _append_warning_note(note: str) -> str:

@@ -32,8 +32,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="BOMStudioWorker", description="BOM Studio 子进程工作器")
     parser.add_argument("--file", dest="file", default="", help="待整理的 xls/xlsx 路径")
     parser.add_argument("--out", dest="out", default="", help="输出目录或 xlsx 路径")
-    parser.add_argument("--no-formula", action="store_true", help="只输出标准 9 列")
+    parser.add_argument("--no-formula", action="store_true", help="只输出标准 9 列（v1.0 兼容）")
     parser.add_argument("--options", dest="options", default="", help="JSON 处理选项（GUI 面板透传）")
+    parser.add_argument("--stock", dest="stock", default="", help="现存量表路径（第一匹配源）")
+    parser.add_argument("--catalog", dest="catalog", default="", help="仓库材料表路径（仅补查）")
+    parser.add_argument("--template", dest="template", default="", help="规范清单模板路径（输出格式基准）")
+    parser.add_argument("--v10", action="store_true", help="强制走 v1.0 输出（默认走 v1.1 标准 8 列）")
     parser.add_argument("--version", action="store_true", help="仅返回版本信息")
     return parser
 
@@ -117,9 +121,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.no_formula:
             options.formula_enhanced = False
         options.output_dir = str(args.out or "")
+        # v1.1：物料匹配数据源（现存量 / 仓库材料表）。
+        if str(args.stock or "").strip():
+            options.stock_path = str(args.stock).strip()
+        if str(args.catalog or "").strip():
+            options.catalog_path = str(args.catalog).strip()
         service = BomStudioService(options)
         result = service.process(str(args.file))
-        written = service.export(result, str(args.out or ""))
+        # v1.1：默认走标准 8 列输出；--v10 保留旧 9 列兼容。
+        standard_v11 = not args.v10
+        written = service.export(result, str(args.out or ""), standard_v11=standard_v11)
         stats = result.stats
         payload = {
             "ok": True,
@@ -127,6 +138,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "source": str(args.file),
             "output_path": written,
             "stats": stats,
+            "material_match": (result.document.meta or {}).get("material_match", {}) if result.document else {},
             "warnings": [
                 {"code": str(item.get("code", "")), "message": str(item.get("message", ""))}
                 for item in result.warnings

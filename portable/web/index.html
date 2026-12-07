@@ -12,7 +12,7 @@
       <h1>BOM 清单整理工具</h1>
       <p class="subtitle">选择 / 拖入 → 一键整理 → 打开输出文件，不区分 AD 版本</p>
     </div>
-    <span id="version" class="version">v1.0.1</span>
+    <span id="version" class="version">v1.1.0</span>
   </header>
 
   <main>
@@ -27,6 +27,34 @@
         <button id="usePath" type="button" class="btn btn-secondary btn-small">使用此路径</button>
       </div>
       <div id="fileInfo" class="file-info">尚未选择文件</div>
+    </section>
+
+    <section class="panel">
+      <h2>物料匹配数据源 <span class="count">可选，用于规范子件名称/规格</span></h2>
+      <p class="drop-hint">现存量优先按子件编码匹配；查不到才去仓库材料表补查；都没有则按规格相似度与基本类型编排。输出格式只按规范清单，不参考仓库材料表。</p>
+      <div class="datasource-grid">
+        <div class="datasource-item">
+          <label>更新标准模板（规范清单）</label>
+          <div class="path-row">
+            <input id="templatePath" type="text" placeholder="规范清单 .xlsx（输出格式基准）" readonly>
+            <button id="pickTemplate" type="button" class="btn btn-secondary btn-small">选择</button>
+          </div>
+        </div>
+        <div class="datasource-item">
+          <label>现存量（第一匹配源）</label>
+          <div class="path-row">
+            <input id="stockPath" type="text" placeholder="现存量查询 .xls / .xlsx" readonly>
+            <button id="pickStock" type="button" class="btn btn-secondary btn-small">选择</button>
+          </div>
+        </div>
+        <div class="datasource-item">
+          <label>仓库材料表（仅编码补查）</label>
+          <div class="path-row">
+            <input id="catalogPath" type="text" placeholder="仓库材料表 .xlsx" readonly>
+            <button id="pickCatalog" type="button" class="btn btn-secondary btn-small">选择</button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section class="panel">
@@ -64,12 +92,12 @@
         <table>
           <thead>
             <tr>
-              <th>面别</th><th>序号</th><th>代号</th><th>子件编码</th>
-              <th>用量</th><th>单位</th><th>子件名称</th><th>子件规格</th><th>备注</th>
+              <th>序号</th><th>代号</th><th>子件编码</th><th>基本用量</th>
+              <th>计量单位</th><th>子件名称</th><th>子件规格</th><th>备注</th>
             </tr>
           </thead>
           <tbody id="previewBody">
-            <tr><td colspan="9" class="empty">整理后在这里预览</td></tr>
+            <tr><td colspan="8" class="empty">整理后在这里预览</td></tr>
           </tbody>
         </table>
       </div>

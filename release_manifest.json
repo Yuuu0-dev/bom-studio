@@ -1,10 +1,10 @@
 {
-  "version": "1.0.1",
-  "file": "BOMStudio_v1.0.1_双环境通用版.zip",
-  "sha256": "288beb5f870d9795289782a73a48f52e5933f5a137fd541a4b343f14f359779f",
-  "size_bytes": 35468384,
-  "build_time_iso": "2026-12-05T17:29:54",
+  "version": "1.1.0",
+  "file": "BOMStudio_v1.1.0_双环境通用版.zip",
+  "sha256": "c8026145a451695b5ae8488d43178427cb7581050869d5e1d7a350b3c86c42b3",
+  "size_bytes": 35479980,
+  "build_time_iso": "2026-12-07T10:04:23",
   "python_runtime": "3.12.10 (whitelisted runtime/python.exe)",
   "commit": "",
-  "notes": "v1.0.1 双环境通用版（GUI 面板版）：双击 BOMStudio.exe 直接出浏览器 app 面板，表格 I/O 全在白名单 runtime/python.exe 子进程；console=False"
+  "notes": "v1.1.0 双环境通用版：8 列标准输出（无面别/用量整数/替代料 A·B·D·E 合并）、HTML 伪 xls 现存量识别、4 级物料匹配链、GUI 三大数据源入口与拖拽导入；双击 BOMStudio.exe 出浏览器 app 面板，表格 I/O 全在白名单 runtime/python.exe 子进程"
 }

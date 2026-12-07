@@ -62,6 +62,11 @@
     document.querySelectorAll('[data-option]').forEach(function (input) {
       options[input.getAttribute('data-option')] = input.checked;
     });
+    // v1.1：物料匹配数据源路径。
+    var stock = $('stockPath') ? $('stockPath').value.trim() : '';
+    var catalog = $('catalogPath') ? $('catalogPath').value.trim() : '';
+    if (stock) { options.stock_path = stock; }
+    if (catalog) { options.catalog_path = catalog; }
     return options;
   }
 
@@ -72,7 +77,7 @@
     $('fileInfo').textContent = path ? '已选择：' + path.split(/[\\/]/).pop() : '尚未选择文件';
     $('processBtn').disabled = !path;
     $('exportBtn').disabled = true;
-    $('previewBody').innerHTML = '<tr><td colspan="9" class="empty">整理后在这里预览</td></tr>';
+    $('previewBody').innerHTML = '<tr><td colspan="8" class="empty">整理后在这里预览</td></tr>';
     $('previewCount').textContent = '0 行';
     $('warningInfo').textContent = '';
     $('resultBox').hidden = true;
@@ -96,19 +101,21 @@
   function renderPreview(rows) {
     var body = $('previewBody');
     if (!rows || !rows.length) {
-      body.innerHTML = '<tr><td colspan="9" class="empty">没有可显示的数据行</td></tr>';
+      body.innerHTML = '<tr><td colspan="8" class="empty">没有可显示的数据行</td></tr>';
       $('previewCount').textContent = '0 行';
       return;
     }
     var html = '';
     rows.forEach(function (row) {
       var cls = row.row_type === 'ALT' ? ' class="alt"' : '';
+      // v1.1：8 列，无面别；基本用量排第 4 且去小数点。
+      var qty = (row.qty === '' || row.qty === undefined || row.qty === null)
+        ? '' : String(Math.round(Number(row.qty)));
       html += '<tr' + cls + '>' +
-        '<td>' + escapeHtml(row.side) + '</td>' +
         '<td>' + escapeHtml(row.seq) + '</td>' +
         '<td>' + escapeHtml(row.refdes) + '</td>' +
         '<td>' + escapeHtml(row.code) + '</td>' +
-        '<td>' + escapeHtml(row.qty) + '</td>' +
+        '<td>' + escapeHtml(qty) + '</td>' +
         '<td>' + escapeHtml(row.unit) + '</td>' +
         '<td>' + escapeHtml(row.name) + '</td>' +
         '<td>' + escapeHtml(row.spec) + '</td>' +
@@ -200,6 +207,28 @@
         showError('选择文件失败：' + (error.message || String(error)));
       });
     });
+
+    // v1.1：三个数据源入口（复用同一个文件选择对话框）。
+    function bindDataSource(buttonId, inputId, label) {
+      var btn = $(buttonId);
+      if (!btn) { return; }
+      btn.addEventListener('click', function () {
+        showError('');
+        call('pick_file').then(function (path) {
+          if (path) {
+            $(inputId).value = path;
+            setStatus(label + '已设置：' + path.split(/[\\/]/).pop());
+          } else {
+            setStatus('未选择' + label + '，窗口保持打开');
+          }
+        }).catch(function (error) {
+          showError('选择' + label + '失败：' + (error.message || String(error)));
+        });
+      });
+    }
+    bindDataSource('pickTemplate', 'templatePath', '标准模板');
+    bindDataSource('pickStock', 'stockPath', '现存量表');
+    bindDataSource('pickCatalog', 'catalogPath', '仓库材料表');
 
     $('usePath').addEventListener('click', useTypedPath);
     $('pathInput').addEventListener('keydown', function (event) {

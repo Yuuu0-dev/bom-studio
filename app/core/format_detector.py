@@ -44,6 +44,13 @@ class FormatDetector:
             logger.info("format_detected fmt=xlsx")
             return "xlsx"
 
+        # v1.1：HTML 伪 xls（ERP/网页导出的 .xls 实为 HTML 表格）。
+        # 跳过 UTF-8 BOM 与空白后，以 <html/<!DOCTYPE/<table 开头即为 html_xls。
+        probe = head.lstrip(b"\xef\xbb\xbf \t\r\n")
+        if probe[:1] in (b"<",) or probe[:9].lower().startswith(b"<!doctype"):
+            logger.info("format_detected fmt=html_xls")
+            return "html_xls"
+
         # 后缀仅兜底提示，不能改变"内容不对就是不对"的结论。
         raise AppError(
             ErrorCode.E0002_UNSUPPORTED_FORMAT,
