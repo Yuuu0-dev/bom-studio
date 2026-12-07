@@ -1,0 +1,157 @@
+{"time":"2026-11-23T09:16+08:00","ai":"trae","file":"rules/README.md","action":"add","module":"","ver":"v1.0","lib":"v1.0","summary":"建立规则模块库说明：目录结构、两套规则边界、目录快照式版本管理"}
+{"time":"2026-11-23T09:16+08:00","ai":"trae","file":"rules/_registry.md","action":"add","module":"","ver":"v1.0","lib":"v1.0","summary":"建立模块登记表、版本记录表、站点记录"}
+{"time":"2026-11-23T09:16+08:00","ai":"trae","file":"rules/trae/T00-T06","action":"add","module":"T00–T06","ver":"v1.0","lib":"v1.0","summary":"七个硬约束模块拆分：总原则、启动顺序、边界、目录、迭代、接力、质量"}
+{"time":"2026-11-23T09:16+08:00","ai":"workbuddy","file":"rules/workbuddy/W00-W05","action":"add","module":"W00–W05","ver":"v1.0","lib":"v1.0","summary":"六个方法模块：用法、启动、四区、路由、复盘、交付"}
+{"time":"2026-11-23T09:16+08:00","ai":"trae","file":"rules/site/index.html","action":"add","module":"","ver":"v1.0","lib":"v1.0","summary":"首版规则网页，自包含单页"}
+{"time":"2026-11-23T09:31+08:00","ai":"trae","file":"rules/site/index.html","action":"mod","module":"","ver":"v1.1","lib":"v1.1","summary":"改为三层文件夹结构（AI → rules/prompt → 内容），居中排版与图片处理"}
+{"time":"2026-11-23T09:37+08:00","ai":"codex","file":"rules/site/index.html","action":"mod","module":"C00–C15","ver":"v1.2","lib":"v1.2","summary":"接入 Codex 扫描结果：规则来源、61 条 allow 统计、配置脱敏摘要、5 个原理图技能、内置技能清单"}
+{"time":"2026-11-23T10:05+08:00","ai":"trae","file":"rules/trae/T07_增量扫描与同步.md","action":"add","module":"T07","ver":"v1.0","lib":"v1.3","summary":"新增增量扫描规则：指纹优先、按类收录、只更变化"}
+{"time":"2026-11-23T10:05+08:00","ai":"trae","file":"prompts/08_AI增量同步.md","action":"add","module":"P08","ver":"v1.0","lib":"v1.3","summary":"新增维护类提示词：manifest 比对与只更新变化部分"}
+{"time":"2026-11-23T10:20+08:00","ai":"trae","file":"rules/site/index.html","action":"mod","module":"","ver":"v1.4","lib":"v1.4","summary":"每个 AI 增加更新历程时间线，首页增加最近更新区块"}
+{"time":"2026-11-23T10:52+08:00","ai":"trae","file":"rules/trae/T04_迭代与确认.md","action":"mod","module":"T04","ver":"v1.1","lib":"v1.5","summary":"新增第 6 节：更新历程与 log 为强制记录，含字段与一致性要求"}
+{"time":"2026-11-23T10:52+08:00","ai":"trae","file":"rules/log/_log规范.md","action":"add","module":"","ver":"v1.0","lib":"v1.5","summary":"新增 log 规范：四问模板、命名规则、与更新历程和登记表的关系"}
+{"time":"2026-11-23T10:52+08:00","ai":"trae","file":"rules/log/trae/20261123_L01_规则库搭建.md","action":"add","module":"","ver":"v1.0","lib":"v1.5","summary":"首条过程记录：模块化动机、三层架构、部署与脱敏问题及解法"}
+{"time":"2026-11-23T10:52+08:00","ai":"workbuddy","file":"rules/log/workbuddy/20261123_L01_流程与方法沉淀.md","action":"add","module":"","ver":"v1.0","lib":"v1.5","summary":"首条过程记录：方法与红线分离、六模块分层、索引限制的处理"}
+{"time":"2026-11-23T10:52+08:00","ai":"codex","file":"rules/log/codex/20261123_L01_根目录扫描接入.md","action":"add","module":"","ver":"v1.0","lib":"v1.5","summary":"首条过程记录：四类分治、密钥与命令串处理、增量基线设计"}
+{"time":"2026-11-23T10:52+08:00","ai":"trae","file":"rules/site/index.html","action":"mod","module":"","ver":"v1.5","lib":"v1.5","summary":"新增每 AI log 目录、更新历程增加要解决的问题、新增 Gemini / Claude Code / DeepSeek Harness 骨架"}
+{"time":"2026-11-23T11:10+08:00","ai":"trae","file":"rules/trae/T08_变更记录与清理.md","action":"add","module":"T08","ver":"v1.0","lib":"v1.6","summary":"新增变更记录制度（_changes.jsonl 字段与检索）、log 体积策略、清理脚本说明"}
+{"time":"2026-11-23T11:10+08:00","ai":"trae","file":"rules/_changes.jsonl","action":"add","module":"","ver":"v1.0","lib":"v1.6","summary":"建立机器可检索的变更记录账本，回填 v1.0–v1.6 共 17 条历史改动"}
+{"time":"2026-11-23T11:10+08:00","ai":"trae","file":"rules/log/清理记录.ps1","action":"add","module":"","ver":"v1.0","lib":"v1.6","summary":"新增管理员一键清理脚本：确认后逐项删除并显示进度条与弹窗汇总，支持 -DryRun"}
+{"time":"2026-11-23T11:10+08:00","ai":"trae","file":"rules/log/trae/_index.md","action":"add","module":"","ver":"v1.0","lib":"v1.6","summary":"新增 Trae log 索引：一行一条摘要，支撑大量条目快速定位"}
+{"time":"2026-11-23T11:10+08:00","ai":"workbuddy","file":"rules/log/workbuddy/_index.md","action":"add","module":"","ver":"v1.0","lib":"v1.6","summary":"新增 WorkBuddy log 索引"}
+{"time":"2026-11-23T11:10+08:00","ai":"codex","file":"rules/log/codex/_index.md","action":"add","module":"","ver":"v1.0","lib":"v1.6","summary":"新增 Codex log 索引"}
+{"time":"2026-11-23T11:10+08:00","ai":"trae","file":"rules/site/index.html","action":"mod","module":"T08","ver":"v1.6","lib":"v1.6","summary":"Trae 分支新增 T08 条目并同步版本号"}
+{"time":"2026-11-23T11:18+08:00","ai":"trae","file":"rules/_registry.md","action":"mod","module":"","ver":"v1.6","lib":"v1.6","summary":"登记 T08 与 log 索引，追加 v1.6 版本记录与站点部署信息"}
+{"time":"2026-11-23T11:18+08:00","ai":"trae","file":"rules/README.md","action":"mod","module":"","ver":"v1.6","lib":"v1.6","summary":"版本号升至 v1.6"}
+{"time":"2026-11-23T11:18+08:00","ai":"trae","file":"rules/site/index.html","action":"mod","module":"","ver":"v1.6","lib":"v1.6","summary":"Trae 分支新增 T08 条目与更新历程 v1.6，版本标识升到 v1.6"}
+{"time":"2026-11-23T11:35+08:00","ai":"trae","file":"rules/site/version.json","action":"add","module":"","ver":"v1.0","lib":"v1.7","summary":"新增版本探测文件，供页面比对线上最新版本"}
+{"time":"2026-11-23T11:35+08:00","ai":"trae","file":"rules/trae/T08_变更记录与清理.md","action":"mod","module":"T08","ver":"v1.1","lib":"v1.7","summary":"新增第 4 节：稳定链接与缓存自愈为硬规则，补入发版检查清单"}
+{"time":"2026-11-23T11:48+08:00","ai":"trae","file":"rules/site/index.html","action":"mod","module":"","ver":"v1.8","lib":"v1.8","summary":"根节点加 data-build 标记；version.json 不可用时改取页面比对；新增 v1.8 更新历程"}
+{"time":"2026-11-23T11:48+08:00","ai":"trae","file":"rules/trae/T08_变更记录与清理.md","action":"mod","module":"T08","ver":"v1.2","lib":"v1.8","summary":"版本探测改为双通道（version.json + data-build），改为三写要求"}
+{"time":"2026-11-23T12:05+08:00","ai":"trae","file":"rules/trae/T09_工具工作台.md","action":"add","module":"T09","ver":"v1.0","lib":"v1.9","summary":"新增工具工作台规则：做工具前先检索、新旧判定、必填字段、迭代后必须登记"}
+{"time":"2026-11-23T12:05+08:00","ai":"trae","file":"rules/trae/T00_入口与总原则.md","action":"mod","module":"T00","ver":"v1.1","lib":"v1.9","summary":"总原则增至五条，写入强制读全局规则与工具台前置，补全模块地图"}
+{"time":"2026-11-23T12:05+08:00","ai":"trae","file":"rules/trae/T01_启动顺序.md","action":"mod","module":"T01","ver":"v1.1","lib":"v1.9","summary":"新增第 0 步强制读全局规则、第 6 步先查工作台"}
+{"time":"2026-11-23T12:05+08:00","ai":"trae","file":"AGENTS.md","action":"mod","module":"","ver":"v1.2","lib":"v1.9","summary":"写死任务前强制读规则；目录树补 rules/ 与 workbox/"}
+{"time":"2026-11-23T12:05+08:00","ai":"trae","file":"workbox/_规范.md","action":"add","module":"","ver":"v1.0","lib":"v1.9","summary":"工作台规范：目录、必填字段、做工具前检索流程、与其他记录的分工"}
+{"time":"2026-11-23T12:05+08:00","ai":"trae","file":"workbox/_index.md","action":"add","module":"","ver":"v1.0","lib":"v1.9","summary":"工具总索引，首批登记 WB-T001 清理脚本、WB-T002 规则库网页"}
+{"time":"2026-11-23T12:05+08:00","ai":"trae","file":"workbox/trae/WB-T001_记录清理脚本.md","action":"add","module":"","ver":"v1.0","lib":"v1.9","summary":"登记清理脚本：目的、依赖 T08、功能、迭代与四项可优化点"}
+{"time":"2026-11-23T12:05+08:00","ai":"trae","file":"workbox/trae/WB-T002_规则库网页.md","action":"add","module":"","ver":"v1.0","lib":"v1.9","summary":"登记规则库网页：目的、依赖 T08/T04、v1.0–v1.8 迭代与可优化点"}
+{"time":"2026-11-23T12:05+08:00","ai":"trae","file":"rules/site/index.html","action":"mod","module":"T09","ver":"v1.9","lib":"v1.9","summary":"新增 T09 条目、每 AI workbox 栏目（Trae 2 个工具）、更新历程 v1.9"}
+{"time":"2026-11-23T12:20+08:00","ai":"trae","file":"workbox/trae/WB-T002_规则库网页.md","action":"mod","module":"","ver":"v1.9","lib":"v1.10","summary":"迭代过程补 v1.9 一行：每 AI 新增 workbox 栏目"}
+{"time":"2026-11-23T12:20+08:00","ai":"trae","file":"workbox/_index.md","action":"mod","module":"","ver":"v1.9","lib":"v1.10","summary":"WB-T002 版本与用途同步为 v1.9 / workbox"}
+{"time":"2026-11-23T12:20+08:00","ai":"trae","file":"rules/site/index.html","action":"mod","module":"WB-T002","ver":"v1.9","lib":"v1.10","summary":"工具条目版本与迭代表同步，更新历程新增 v1.10 补登记说明"}
+{"time":"2026-11-23T12:45+08:00","ai":"trae","file":"rules/trae/T10_逻辑体检与纠正.md","action":"add","module":"T10","ver":"v1.0","lib":"v1.11","summary":"新增逻辑体检规则：任务前自检、四要素记录、更新即有记录"}
+{"time":"2026-11-23T12:45+08:00","ai":"trae","file":"logic/_规范.md","action":"add","module":"","ver":"v1.0","lib":"v1.11","summary":"logic 规范：何时记、四要素、更新规则、体积与清理"}
+{"time":"2026-11-23T12:45+08:00","ai":"trae","file":"logic/_自检清单.md","action":"add","module":"","ver":"v1.0","lib":"v1.11","summary":"思维漏洞自检清单：需求层 / 逻辑层 / 执行层共 9 问"}
+{"time":"2026-11-23T12:45+08:00","ai":"trae","file":"logic/_index.md","action":"add","module":"","ver":"v1.0","lib":"v1.11","summary":"logic 索引，首条 L01 审批反复"}
+{"time":"2026-11-23T12:45+08:00","ai":"trae","file":"logic/20261123_L01_审批反复与规则自相矛盾.md","action":"add","module":"","ver":"v1.0","lib":"v1.11","summary":"分析反复审批的权限层/规则层成因，给出授权规则与权限配置建议"}
+{"time":"2026-11-23T12:45+08:00","ai":"trae","file":"rules/trae/T04_迭代与确认.md","action":"mod","module":"T04","ver":"v1.2","lib":"v1.11","summary":"新增第 8 节：一次明确指令=全流程授权，仅三类需确认，候选仅用于 AI 提议"}
+{"time":"2026-11-23T12:45+08:00","ai":"trae","file":"rules/trae/T01_启动顺序.md","action":"mod","module":"T01","ver":"v1.2","lib":"v1.11","summary":"新增第 0.5 步逻辑自检与审批点预告，第 7 步结论落盘"}
+{"time":"2026-11-23T12:45+08:00","ai":"trae","file":"rules/log/清理记录.ps1","action":"mod","module":"","ver":"v1.1","lib":"v1.11","summary":"清理范围扩展到 logic 与 workbox/_log.md，目标改为可配置数组"}
+{"time":"2026-11-23T12:45+08:00","ai":"trae","file":"workbox/_log.md","action":"add","module":"","ver":"v1.0","lib":"v1.11","summary":"工具变更时间线：新建/迭代/废弃一行一条"}
+{"time":"2026-11-23T12:45+08:00","ai":"trae","file":"workbox/trae/WB-T001_记录清理脚本.md","action":"mod","module":"","ver":"v1.1","lib":"v1.11","summary":"补 v1.1 迭代：覆盖 logic 与工具日志，目标可配置"}
+{"time":"2026-11-23T12:45+08:00","ai":"trae","file":"rules/site/index.html","action":"mod","module":"T10","ver":"v1.11","lib":"v1.11","summary":"新增 T10 条目、T04 第 8 节内容与 v1.11 更新历程"}
+{"time":"2026-11-23T13:05+08:00","ai":"trae","file":"rules/trae/T11_参考源登记.md","action":"add","module":"T11","ver":"v1.0","lib":"v1.12","summary":"新增参考源登记规则：对应问题、链接、采用的部分、是否解决四要素"}
+{"time":"2026-11-23T13:05+08:00","ai":"trae","file":"rules/log/_log规范.md","action":"mod","module":"","ver":"v1.1","lib":"v1.12","summary":"log 字段固定增加参考源，无外部参考也要写明"}
+{"time":"2026-11-23T13:05+08:00","ai":"trae","file":"rules/log/trae/20261123_L02_参考源制度.md","action":"add","module":"","ver":"v1.0","lib":"v1.12","summary":"新增 L02：制度设计、三条卡点对策、今日回溯（本轮无外部检索）"}
+{"time":"2026-11-23T13:05+08:00","ai":"trae","file":"AGENTS.md","action":"mod","module":"","ver":"v1.3","lib":"v1.12","summary":"第 5 节质量底线写入：参考源必须登记，指向 T11"}
+{"time":"2026-11-23T13:05+08:00","ai":"trae","file":"rules/site/index.html","action":"mod","module":"T11","ver":"v1.12","lib":"v1.12","summary":"新增 T11 条目、L02 记录与 v1.12 更新历程，WB-T001 同步 v1.1"}
+{"time":"2026-11-23T13:30+08:00","ai":"faq","file":"rules/faq/rules/RULES_GLOBAL.md","action":"add","module":"F00","ver":"v1.2.0","lib":"v1.13","summary":"镜像桌面 FAQ 全局规则：交互原则、质量、风险 L0-L2、可行性权重、优先级、闭环与能力边界"}
+{"time":"2026-11-23T13:30+08:00","ai":"faq","file":"rules/faq/rules","action":"add","module":"F01–F05","ver":"v1.0","lib":"v1.13","summary":"镜像入口、能力边界、问题日志、任务状态、迭代记录五篇规则"}
+{"time":"2026-11-23T13:30+08:00","ai":"faq","file":"rules/faq/prompt","action":"add","module":"FP00–FP09","ver":"v1.0","lib":"v1.13","summary":"镜像 10 篇场景提示词：索引、8 个场景、模板"}
+{"time":"2026-11-23T13:30+08:00","ai":"trae","file":"rules/site/index.html","action":"mod","module":"FAQ","ver":"v1.0","lib":"v1.13","summary":"新增 FAQ 规则集分支：6 篇规则 + 10 篇提示词，含更新历程；T00 站点文案同步为五条总原则"}
+{"time":"2026-11-23T13:50+08:00","ai":"trae","file":"rules/site/index.html","action":"mod","module":"","ver":"v1.14","lib":"v1.14","summary":"左侧目录默认收拢；取消条目点击自动展开；搜索清空后恢复收拢；新增 v1.14 更新历程"}
+{"time":"2026-11-23T13:50+08:00","ai":"trae","file":"workbox/trae/WB-T002_规则库网页.md","action":"mod","module":"","ver":"v1.14","lib":"v1.14","summary":"迭代记录补 v1.12–v1.14 三行"}
+{"time":"2026-11-23T13:50+08:00","ai":"trae","file":"workbox/_log.md","action":"mod","module":"","ver":"v1.0","lib":"v1.14","summary":"追加 WB-T002 v1.14 迭代记录"}
+{"time":"2026-11-23T14:10+08:00","ai":"workbuddy","file":"rules/site/index.html","action":"mod","module":"W06","ver":"v1.3","lib":"v1.15","summary":"新增 W06 根规则条目：强制读规则、启动顺序、目录树含 rules/workbox/logic、质量底线与参考源"}
+{"time":"2026-11-23T14:10+08:00","ai":"workbuddy","file":"rules/site/index.html","action":"mod","module":"P-IDX","ver":"v1.0","lib":"v1.15","summary":"新增领域 Prompt 索引条目：8 个领域清单、加载规则、统一结构与迭代方式"}
+{"time":"2026-11-23T14:10+08:00","ai":"codex","file":"rules/site/index.html","action":"mod","module":"","ver":"v1.12","lib":"v1.15","summary":"增量扫描确认 Codex 侧 config.toml 与 skills 自上次接入后无变化，未改动内容"}
+{"time":"2026-11-23T14:20+08:00","ai":"workbuddy","file":"_index.md","action":"mod","module":"","ver":"v1.1","lib":"v1.15","summary":"目录职责表补 rules / workbox / logic 三行；新增 3.1 规则工具逻辑入口表；第 5 节增加新模块同步要求（用户确认后执行）"}
+{"time":"2026-11-23T14:35+08:00","ai":"codex","file":"rules/site/index.html","action":"mod","module":"C01","ver":"v1.1","lib":"v1.16","summary":"二次扫描 default.rules：61→81 条（10:29 新增 20 条，全 allow），补 Python 3.12.10 安装、pip pymupdf、xlsx/openpyxl、CodexPrimaryRuntime 路径"}
+{"time":"2026-11-23T14:35+08:00","ai":"codex","file":"rules/_registry.md","action":"mod","module":"C01","ver":"v1.1","lib":"v1.16","summary":"登记表 C01 更新为 81 条 v1.1；版本表新增 v1.16"}
+{"time":"2026-11-23T14:55+08:00","ai":"trae","file":"rules/site/index.html","action":"mod","module":"","ver":"v1.17","lib":"v1.17","summary":"手机白屏修复：matchAll 改 exec 循环；新增 v1.17 更新历程与 T08 v1.3 段落"}
+{"time":"2026-11-23T14:55+08:00","ai":"trae","file":"rules/trae/T08_变更记录与清理.md","action":"mod","module":"T08","ver":"v1.3","lib":"v1.17","summary":"第 4 节新增：访问策略必须 public、改权限须确认、移动端语法禁用项、手机 UA 验收"}
+{"time":"2026-11-23T14:55+08:00","ai":"trae","file":"rules/site","action":"mod","module":"","ver":"v1.17","lib":"v1.17","summary":"站点访问策略由 private 改为 public（用户明确确认）；iPhone/Android UA 实测 200"}
+{"time":"2026-11-23T15:15+08:00","ai":"trae","file":"rules/site/index.html","action":"mod","module":"","ver":"v1.18","lib":"v1.18","summary":"新增返回按钮与列表页：文档顶部返上一层/全部，新增 rules/prompt/log/workbox 列表页，翻页条固定返回列表，历程页可返回"}
+{"time":"2026-11-23T15:15+08:00","ai":"trae","file":"workbox/trae/WB-T002_规则库网页.md","action":"mod","module":"","ver":"v1.18","lib":"v1.18","summary":"迭代记录补 v1.17 与 v1.18 两行"}
+{"time":"2026-11-23T15:30+08:00","ai":"trae","file":"rules/site/index.html","action":"mod","module":"","ver":"v1.19","lib":"v1.19","summary":"下钻简化：首页卡片进入 AI 概览页，新增 renderAI 四文件夹卡片；列表页与文档页加分组切换条；历程页可返回"}
+{"time":"2026-11-23T15:30+08:00","ai":"trae","file":"workbox/trae/WB-T002_规则库网页.md","action":"mod","module":"","ver":"v1.19","lib":"v1.19","summary":"迭代记录补 v1.19"}
+{"time":"2026-11-23T15:45+08:00","ai":"trae","file":"rules/site/index.html","action":"mod","module":"","ver":"v1.20","lib":"v1.20","summary":"新增后端状态角标（/api/meta 可用时显示），静态站无接口时静默隐藏；新增 v1.20 更新历程"}
+{"time":"2026-11-23T15:45+08:00","ai":"trae","file":"workbox/trae/WB-T003_全栈版规则库服务.md","action":"add","module":"","ver":"v1.20","lib":"v1.20","summary":"登记 WB-T003：Node 20 FunctionWeb 服务，含目的、依赖规则、接口清单、迭代与可优化点"}
+{"time":"2026-11-23T15:45+08:00","ai":"trae","file":"workbox/_index.md","action":"mod","module":"","ver":"v1.0","lib":"v1.20","summary":"工具总索引新增 WB-T003；_log 补新建与 BOM 修复两条"}
+{"time":"2026-11-24T09:20+08:00","ai":"trae","file":"rules/site/index.html","action":"mod","module":"","ver":"v1.21","lib":"v1.21","summary":"新增按域名显示的静态副本提示（链接全栈版）；新增 v1.21 更新历程；两站共用同一份源码"}
+{"time":"2026-11-24T09:20+08:00","ai":"trae","file":"rules/_registry.md","action":"mod","module":"","ver":"v1.21","lib":"v1.21","summary":"站点信息改为双站：全栈为主站、静态为副本；版本表新增 v1.21，记录两次部署 ID"}
+{"time":"2026-11-24T09:20+08:00","ai":"trae","file":"workbox/trae/WB-T003_全栈版规则库服务.md","action":"mod","module":"","ver":"v1.21","lib":"v1.21","summary":"WB-T003 升为主站，迭代记录补 v1.21"}
+{"time":"2026-11-24T13:45+08:00","ai":"trae","file":"rules/site/server/server.js","action":"add","module":"WB-T003","ver":"v1.22","lib":"v1.22","summary":"新增后端源码：分级缓存头与 ETag、Token 鉴权、公开/私有内容接口、运行态内容存储"}
+{"time":"2026-11-24T13:45+08:00","ai":"trae","file":"rules/site/server/content.json","action":"add","module":"WB-T003","ver":"v1.22","lib":"v1.22","summary":"新增随包内容基线：公开条目 + 私有条目（private 不出现在公开接口）"}
+{"time":"2026-11-24T13:45+08:00","ai":"trae","file":"rules/site/server/build.sh","action":"add","module":"WB-T003","ver":"v1.22","lib":"v1.22","summary":"打包脚本：复制服务端文件、content.json，并在存在时复制 secret.json"}
+{"time":"2026-11-24T13:45+08:00","ai":"trae","file":"rules/site/server/run.sh","action":"add","module":"WB-T003","ver":"v1.22","lib":"v1.22","summary":"启动脚本：node server.js"}
+{"time":"2026-11-24T13:45+08:00","ai":"trae","file":"rules/site/server/package.json","action":"add","module":"WB-T003","ver":"v1.22","lib":"v1.22","summary":"包元信息，版本 1.22.0"}
+{"time":"2026-11-24T13:45+08:00","ai":"trae","file":"rules/site/server/exec.template.json","action":"add","module":"WB-T003","ver":"v1.22","lib":"v1.22","summary":"执行配置模板：runtime.environment 占位说明（实测平台拒绝非空环境变量）"}
+{"time":"2026-11-24T13:45+08:00","ai":"trae","file":"rules/site/index.html","action":"mod","module":"site","ver":"v1.22","lib":"v1.22","summary":"版本探针合并为一次请求、去掉每次加载拉整页的兜底；更新历程新增 v1.22；后端角标改普通请求"}
+{"time":"2026-11-24T13:45+08:00","ai":"trae","file":"rules/site/version.json","action":"mod","module":"site","ver":"v1.22","lib":"v1.22","summary":"版本号推进到 v1.22"}
+{"time":"2026-11-24T13:45+08:00","ai":"trae","file":"rules/trae/T08_变更记录与清理.md","action":"mod","module":"T08","ver":"v1.4","lib":"v1.22","summary":"缓存头改为服务端分级缓存；新增第 6 节接口分层、鉴权方式与存储边界"}
+{"time":"2026-11-24T15:05+08:00","ai":"trae","file":"rules/site/index.html","action":"mod","module":"site","ver":"v1.22.1","lib":"v1.22.1","summary":"后端角标改为 sessionStorage 缓存 30 分钟；更新历程新增 v1.22.1"}
+{"time":"2026-11-24T15:05+08:00","ai":"trae","file":"rules/site/version.json","action":"mod","module":"site","ver":"v1.22.1","lib":"v1.22.1","summary":"版本号推进到 v1.22.1"}
+{"time":"2026-11-24T15:10+08:00","ai":"trae","file":"rules/_registry.md","action":"mod","module":"registry","ver":"v1.22.1","lib":"v1.22.1","summary":"库版本与 T08 版本更新，新增 v1.22/v1.22.1 版本记录，站点表补接口与令牌来源"}
+{"time":"2026-11-24T15:10+08:00","ai":"trae","file":"rules/README.md","action":"mod","module":"README","ver":"v1.22.1","lib":"v1.22.1","summary":"库版本抬头同步到 v1.22.1"}
+{"time":"2026-11-24T15:10+08:00","ai":"trae","file":"workbox/trae/WB-T003_全栈版规则库服务.md","action":"mod","module":"WB-T003","ver":"v1.22.1","lib":"v1.22.1","summary":"补接口/鉴权/存储表，记录网关强制 no-store 与截图失败的可优化点"}
+{"time":"2026-11-24T15:10+08:00","ai":"trae","file":"workbox/_index.md","action":"mod","module":"WB-T003","ver":"v1.22.1","lib":"v1.22.1","summary":"工具索引版本同步"}
+{"time":"2026-11-24T15:10+08:00","ai":"trae","file":"workbox/_log.md","action":"mod","module":"WB-T003","ver":"v1.22.1","lib":"v1.22.1","summary":"追加 v1.22 与 v1.22.1 两条迭代时间线"}
+{"time":"2026-11-26T10:10+08:00","ai":"trae","file":"rules/site/index.html","action":"mod","module":"site","ver":"v1.23","lib":"v1.23","summary":"Codex 白名单统计更新为 97 条（C00/C01），新增 Codex v1.17 与站点 v1.23 更新历程"}
+{"time":"2026-11-26T10:10+08:00","ai":"trae","file":"rules/site/version.json","action":"mod","module":"site","ver":"v1.23","lib":"v1.23","summary":"版本号推进到 v1.23"}
+{"time":"2026-11-26T10:12+08:00","ai":"trae","file":"rules/_registry.md","action":"mod","module":"registry","ver":"v1.23","lib":"v1.23","summary":"库版本、发布版本、部署记录更新，新增 v1.23 版本记录"}
+{"time":"2026-11-26T10:12+08:00","ai":"trae","file":"rules/README.md","action":"mod","module":"README","ver":"v1.23","lib":"v1.23","summary":"库版本抬头同步到 v1.23"}
+{"time":"2026-11-26T10:12+08:00","ai":"trae","file":"rules/log/trae/20261126_L04_Codex白名单同步.md","action":"add","module":"log","ver":"v1.23","lib":"v1.23","summary":"记录本次增量扫描范围、白名单变化与 WorkBuddy 无变化的核对结论"}
+{"time": "2026-11-26T10:40+08:00", "ai": "workbuddy", "file": "logic/20261126_L04_BOM列识别第一性原理.md", "action": "add", "module": "logic", "ver": "v1.0", "lib": "v1.0", "summary": "记录字段识别从表头匹配改为内容特征推断的第一性原理纠正"}
+{"time": "2026-11-26T11:14+08:00", "ai": "workbuddy", "file": "logic/20261126_L05_核对工具语义层误报.md", "action": "add", "module": "logic", "ver": "v1.0", "lib": "v1.0", "summary": "记录核对工具语义层误报纠正：值签名/丝印位号/层别名/坐标/重复抑制"}
+
+{"time":"2026-11-26T14:10+08:00","action":"add","ver":"v1.0","file":"workbox/trae/WB-T005_AD快捷键库站点.md","module":"WB-T005","summary":"登记 AD 快捷键库站点工具：五区域在线编辑、服务端自动版本历史、链接导入、防爬","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T14:10+08:00","action":"mod","ver":"v1.0","file":"workbox/_index.md","module":"WB-T005","summary":"工具总索引新增 WB-T005 一行","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T14:10+08:00","action":"mod","ver":"v1.0","file":"workbox/_log.md","module":"WB-T005","summary":"工具时间线新增 WB-T005 新建记录","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T14:10+08:00","action":"add","ver":"v1.0","file":"logic/20261126_L06_AD快捷键站需求边界与历史归属.md","module":"logic","summary":"记录五大区域断句与版本历史必须服务端生成的自检结论","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T14:10+08:00","action":"mod","ver":"v1.0","file":"logic/_index.md","module":"logic","summary":"逻辑索引新增 L06","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T14:10+08:00","action":"mod","ver":"v1.0","file":"iterations/复盘日志.md","module":"复盘","summary":"追加 R-20261126-05：AD 快捷键站建设与部署复盘","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T14:10+08:00","action":"mod","ver":"v1.0","file":"iterations/规则候选.md","module":"候选","summary":"新增 C-20261126-07：在线编辑站点的版本历史必须服务端生成","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T14:10+08:00","action":"mod","ver":"v1.0","file":"iterations/项目状态.md","module":"状态","summary":"当前阶段、已完成、待办同步 AD 快捷键库站点 v1.0","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T14:10+08:00","action":"add","ver":"v1.0","file":"04_交付成果/ad-shortcuts-site/server.js","module":"WB-T005","summary":"新增 FunctionWeb 服务：内容接口、令牌鉴权、服务端版本历史、防爬限流","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T14:10+08:00","action":"add","ver":"v1.0","file":"04_交付成果/ad-shortcuts-site/public/index.html","module":"WB-T005","summary":"新增单页界面骨架","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T14:10+08:00","action":"add","ver":"v1.0","file":"04_交付成果/ad-shortcuts-site/public/style.css","module":"WB-T005","summary":"新增深色/浅色主题与响应式样式","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T14:10+08:00","action":"add","ver":"v1.0","file":"04_交付成果/ad-shortcuts-site/public/app.js","module":"WB-T005","summary":"新增前端逻辑：导航、搜索、编辑、发布、链接导入、历史抽屉","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T14:10+08:00","action":"add","ver":"v1.0","file":"04_交付成果/ad-shortcuts-site/content.json","module":"WB-T005","summary":"新增五区域内容基线，含初始版本记录","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T14:10+08:00","action":"add","ver":"v1.0","file":"04_交付成果/ad-shortcuts-site/scripts/edit.mjs","module":"WB-T005","summary":"新增 AI 更新脚本：增删/导入并自动生成版本历史","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T14:10+08:00","action":"add","ver":"v1.0","file":"04_交付成果/ad-shortcuts-site/build.sh","module":"WB-T005","summary":"新增远程构建脚本，base64 生成 secret.json","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T14:10+08:00","action":"add","ver":"v1.0","file":"04_交付成果/ad-shortcuts-site/run.sh","module":"WB-T005","summary":"新增启动脚本","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T14:10+08:00","action":"add","ver":"v1.0","file":"04_交付成果/ad-shortcuts-site/exec.template.json","module":"WB-T005","summary":"新增 FunctionWeb 执行配置模板","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T14:10+08:00","action":"add","ver":"v1.0","file":"04_交付成果/ad-shortcuts-site/README.md","module":"WB-T005","summary":"新增使用说明：在线编辑、AI 更新、持久化边界、防爬说明","ai":"trae","lib":"v1.23"}
+
+{"time":"2026-11-26T16:35+08:00","action":"mod","ver":"v1.0.2","file":"workbox/trae/WB-T005_AD快捷键库站点.md","module":"WB-T005","summary":"补充离线版、飞书文档、源码归档与 v1.0.2 迭代记录","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T16:35+08:00","action":"mod","ver":"v1.0.2","file":"workbox/_log.md","module":"WB-T005","summary":"时间线补充 v1.0.1 / v1.0.2","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T16:35+08:00","action":"mod","ver":"v1.0.2","file":"iterations/项目状态.md","module":"状态","summary":"飞书知识库收录第 7 篇 AD Shortcuts 完整文档","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T16:35+08:00","action":"mod","ver":"v1.0.2","file":"04_交付成果/ad-shortcuts-site/public/style.css","module":"WB-T005","summary":"新增全局 [hidden]{display:none!important}，修复版本历史抽屉 × 关闭无效","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T16:35+08:00","action":"add","ver":"v1.0.2","file":"04_交付成果/ad-shortcuts-site/scripts/build-offline.mjs","module":"WB-T005","summary":"新增离线单文件构建脚本；修复 String.replace 中 $\u0026 导致的内联代码损坏","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T16:35+08:00","action":"add","ver":"v1.0.2","file":"04_交付成果/20261126_AD快捷键库_离线版_v1.0.1.html","module":"WB-T005","summary":"生成离线只读单文件版，内嵌 CSS/JS/217 条内容","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T16:35+08:00","action":"add","ver":"v1.0.2","file":"04_交付成果/20261126_AD快捷键站_项目归档_v1.0.2.zip","module":"WB-T005","summary":"源码+规则+迭代记录归档，build.sh 令牌副本脱敏","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T16:35+08:00","action":"add","ver":"v1.0.2","file":"02_过程草稿/20261126_AD快捷键站_完整项目文档_v1.0.2.md","module":"WB-T005","summary":"完整项目文档正文源：12 章、52 个标题、60 张表、217 条内容","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T16:35+08:00","action":"add","ver":"v1.0.2","file":"飞书/WorkBuddy项目知识库/AD Shortcuts 项目完整文档 v1.0.2","module":"飞书","summary":"docx 已迁入知识空间 7712375962230328506，node AKR9wlcxniHshKkfzFicflj6nCe","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T16:35+08:00","action":"mod","ver":"v1.0.2","file":"FunctionWeb/AD Shortcuts","module":"WB-T005","summary":"部署 dep_6b07eaa2cd4c80a14350ed84：抽屉关闭修复，内容保持 v1.0.1","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T18:35+08:00","action":"add","ver":"v1.0.3","file":"StaticWeb/AD Shortcuts Offline","module":"WB-T005","summary":"离线单文件版发布为公开静态站点 37m31n4nwh3hzwji1dh，部署 dep_6b080b648b05caddf7692448，static assets 161485 B","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T18:35+08:00","action":"mod","ver":"v1.0.3","file":"workbox/trae/WB-T005_AD快捷键库站点.md","module":"WB-T005","summary":"补充离线公开站信息与 v1.0.3 迭代行","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T18:35+08:00","action":"mod","ver":"v1.0.3","file":"iterations/复盘日志.md","module":"迭代","summary":"追加 R-20261126-11（公开静态站部署）","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-26T18:35+08:00","action":"mod","ver":"v1.0.3","file":"iterations/规则候选.md","module":"迭代","summary":"新增候选 C-20261126-11（Windows 调 CLI 用临时 .cmd）","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-27T17:20+08:00","action":"mod","ver":"v1.0.3","file":"04_交付成果/ad-shortcuts-site/content.json","module":"WB-T005","summary":"新增 personal 区域（位于 pcb 与 links 之间，items 为空、区域 v1.0.0 含创建历史），siteVersion 1.0.1→1.0.2","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-27T17:20+08:00","action":"mod","ver":"v1.0.3","file":"04_交付成果/ad-shortcuts-site/server.js","module":"WB-T005","summary":"AREA_DEFS 插入 personal 区域定义，决定规范化顺序与写入校验白名单","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-27T17:20+08:00","action":"mod","ver":"v1.0.3","file":"04_交付成果/ad-shortcuts-site/public/app.js","module":"WB-T005","summary":"AREA_ORDER 插入 personal","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-27T17:20+08:00","action":"mod","ver":"v1.0.3","file":"04_交付成果/ad-shortcuts-site/scripts/edit.mjs","module":"WB-T005","summary":"AREA_IDS 插入 personal，AI 更新脚本可直接写入该区","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-27T17:20+08:00","action":"mod","ver":"v1.0.3","file":"04_交付成果/ad-shortcuts-site/scripts/build-offline.mjs","module":"WB-T005","summary":"离线文件名日期改为构建当日，避免版本升级后仍用旧日期前缀","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-27T17:20+08:00","action":"add","ver":"v1.0.3","file":"04_交付成果/20261127_AD快捷键库_离线版_v1.0.2.html","module":"WB-T005","summary":"离线只读单文件 v1.0.2（162,134 字节），含 Personal Shortcut Area","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-27T17:20+08:00","action":"add","ver":"v1.0.3","file":"02_过程草稿/20261127_AD快捷键站_完整项目文档_v1.0.3.md","module":"WB-T005","summary":"完整项目文档 v1.0.3：六区域、v1.0.3 部署记录、离线公开站信息","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-27T17:20+08:00","action":"mod","ver":"v1.0.3","file":"FunctionWeb/AD Shortcuts","module":"WB-T005","summary":"部署 dep_6b094a63ba707941ad74960d，线上 6 区域（18/69/23/98/0/9），siteVersion 1.0.2","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-27T17:20+08:00","action":"mod","ver":"v1.0.3","file":"StaticWeb/AD Shortcuts Offline","module":"WB-T005","summary":"部署 dep_6b094a9c4f93776e50b3d7f6，assets 162,134 B，含 personal 区域","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-27T17:20+08:00","action":"mod","ver":"v1.0.3","file":"飞书/AD Shortcuts 项目完整文档","module":"飞书","summary":"docs +update overwrite 推送 v1.0.3 正文（revision 13），标题未改","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-27T17:20+08:00","action":"mod","ver":"v1.0.3","file":"知识库/06_进度与变更记录","module":"飞书","summary":"追加第 22 行进度记录并推送（revision 8）","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-27T17:35+08:00","action":"mod","ver":"v1.0.4","file":"04_交付成果/ad-shortcuts-site/public/app.js","module":"WB-T005","summary":"管理登录：新增 LS_TOKEN 设备保持登录、登录弹窗跨设备说明、退出与校验失败双清 session+localStorage","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-27T17:35+08:00","action":"mod","ver":"v1.0.4","file":"FunctionWeb/AD Shortcuts","module":"WB-T005","summary":"部署 dep_6b094e6034bf068bd0b7ed9a（管理登录改进），source 39,761 B","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-27T17:35+08:00","action":"add","ver":"v1.0.4","file":"02_过程草稿/20261127_AD快捷键站_完整项目文档_v1.0.4.md","module":"WB-T005","summary":"完整项目文档 v1.0.4：补 v1.0.4 部署记录与当前部署版本","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-27T17:35+08:00","action":"mod","ver":"v1.0.4","file":"飞书/AD Shortcuts 项目完整文档","module":"飞书","summary":"docs +update overwrite 推送 v1.0.4 正文（revision 20）","ai":"trae","lib":"v1.23"}
+{"time":"2026-11-27T17:35+08:00","action":"mod","ver":"v1.0.4","file":"知识库/06_进度与变更记录","module":"飞书","summary":"追加第 23 行（管理登录改进）并推送（revision 10）","ai":"trae","lib":"v1.23"}

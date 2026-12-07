@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BOM 清单整理工具</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>BOM 清单整理工具</h1>
+      <p class="subtitle">选择 / 拖入 → 一键整理 → 打开输出文件，不区分 AD 版本</p>
+    </div>
+    <span id="version" class="version">v1.2.2</span>
+  </header>
+
+  <main>
+    <section id="dropzone" class="dropzone" tabindex="0" aria-label="拖入或选择 BOM 文件">
+      <div class="drop-icon">⇩</div>
+      <div class="drop-text">把 .xlsx / .xls 文件拖到这里</div>
+      <div class="drop-hint">按内容识别格式；也可把文件直接拖到 BOMStudio.exe 图标上启动并自动填入</div>
+      <button id="pickFile" type="button" class="btn btn-secondary">选择文件</button>
+      <div class="path-row">
+        <input id="pathInput" type="text" autocomplete="off" spellcheck="false"
+               placeholder="浏览器若未提供本地路径，可在此粘贴 .xls / .xlsx 完整路径">
+        <button id="usePath" type="button" class="btn btn-secondary btn-small">使用此路径</button>
+      </div>
+      <div id="fileInfo" class="file-info">尚未选择文件</div>
+    </section>
+
+    <section class="panel">
+      <h2>物料匹配数据源 <span class="count">可选，用于规范子件名称/规格</span></h2>
+      <p class="drop-hint">三个数据源均可点击「选择」或直接把文件拖到输入框。现存量优先按子件编码匹配；查不到才去仓库材料表补查；都没有则按规格相似度与基本类型编排。输出格式只按规范清单，不参考仓库材料表。</p>
+      <div class="datasource-grid">
+        <div class="datasource-item">
+          <label>更新标准模板（规范清单）</label>
+          <div class="path-row">
+            <input id="templatePath" type="text" placeholder="规范清单 .xlsx（输出格式基准）" readonly>
+            <button id="pickTemplate" type="button" class="btn btn-secondary btn-small">选择</button>
+          </div>
+        </div>
+        <div class="datasource-item">
+          <label>现存量（第一匹配源）</label>
+          <div class="path-row">
+            <input id="stockPath" type="text" placeholder="现存量查询 .xls / .xlsx" readonly>
+            <button id="pickStock" type="button" class="btn btn-secondary btn-small">选择</button>
+          </div>
+        </div>
+        <div class="datasource-item">
+          <label>仓库材料表（仅编码补查）</label>
+          <div class="path-row">
+            <input id="catalogPath" type="text" placeholder="仓库材料表 .xlsx" readonly>
+            <button id="pickCatalog" type="button" class="btn btn-secondary btn-small">选择</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>辅助设计文件（A/B 面识别，可选）</h2>
+      <p class="drop-hint">拖入网表 / 丝印 CSV / 原理图导出的位号表，用于识别 B 面器件并自动标记；PDF / PCB 二进制暂不支持直接解析，请先在 AD 中导出为 CSV 或网表文本。B 面标记仅在界面显示，不写入 8 列输出文件。</p>
+      <div id="auxDropzone" class="aux-dropzone" tabindex="0" aria-label="拖入辅助设计文件">
+        <div class="drop-text">把 网表 .txt/.net / 丝印 .csv 拖到这里</div>
+        <button id="pickAux" type="button" class="btn btn-secondary btn-small">选择辅助文件</button>
+      </div>
+      <div id="auxInfo" class="file-info">尚未载入辅助文件</div>
+      <div id="auxResult" class="aux-result" hidden></div>
+    </section>
+
+    <section class="panel">
+      <h2>整理选项</h2>
+      <div class="options">
+        <label><input type="checkbox" data-option="merge_ranges" checked> 位号区间合并</label>
+        <label><input type="checkbox" data-option="english_comma" checked> 英文逗号</label>
+        <label><input type="checkbox" data-option="renumber" checked> 序号重排</label>
+        <label><input type="checkbox" data-option="qty_recompute" checked> 用量回填</label>
+        <label><input type="checkbox" data-option="side_split" checked> A/B 面分面</label>
+        <label><input type="checkbox" data-option="alt_link" checked> 一供二供</label>
+        <label><input type="checkbox" data-option="formula_enhanced" checked> 公式增强校验列</label>
+      </div>
+      <div class="actions">
+        <button id="processBtn" type="button" class="btn btn-primary" disabled>开始整理</button>
+        <button id="exportBtn" type="button" class="btn btn-export" disabled>打开输出文件</button>
+      </div>
+      <div id="progressWrap" class="progress-wrap" hidden>
+        <div class="progress-track"><div class="progress-bar"></div></div>
+        <span id="progressText" class="progress-text">正在整理，请稍候…</span>
+      </div>
+    </section>
+
+    <div id="errorBox" class="error-box" hidden></div>
+
+    <section id="resultBox" class="panel result-panel" hidden>
+      <h2>整理结果</h2>
+      <div id="resultSummary" class="result-summary"></div>
+      <div class="result-path"><span>输出文件：</span><code id="outputPath"></code></div>
+    </section>
+
+    <section class="panel preview-panel">
+      <h2>处理结果预览 <span id="previewCount" class="count">0 行</span></h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>序号</th><th>代号</th><th>子件编码</th><th>基本用量</th>
+              <th>计量单位</th><th>子件名称</th><th>子件规格</th><th>备注</th>
+            </tr>
+          </thead>
+          <tbody id="previewBody">
+            <tr><td colspan="8" class="empty">整理后在这里预览</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="statusbar">
+    <span id="status">状态：就绪</span>
+    <span id="warningInfo"></span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
