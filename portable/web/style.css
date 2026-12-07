@@ -260,3 +260,15 @@ tr.back-side td:first-child::after {
   font-size: 10px;
   margin-left: 4px;
 }
+
+/* v1.2 问题1：三个数据源容器支持拖拽 */
+.ds-dropzone {
+  border: 1px dashed transparent;
+  border-radius: 6px;
+  padding: 4px 6px;
+  transition: border-color .15s, background .15s;
+}
+.ds-dropzone.dragging {
+  border-color: #2f6fed;
+  background: #eaf2ff;
+}

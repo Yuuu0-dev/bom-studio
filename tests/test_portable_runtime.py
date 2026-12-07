@@ -131,7 +131,7 @@ class TestPortablePython312:
             capture_output=True, text=True, cwd=str(PORTABLE), timeout=180,
         )
         assert out.returncode == 0, out.stdout + out.stderr
-        assert "主供 84 行" in out.stdout
+        assert "主供 85 行" in out.stdout  # 含线路板行
         assert "替代 7 行" in out.stdout
         assert "跳过签字 5 行" in out.stdout
 
@@ -147,7 +147,7 @@ class TestPortablePython312:
             for r in range(4, ws.max_row + 1)
         ]
         main_seqs = [s for s in seqs if isinstance(s, int)]
-        assert main_seqs == list(range(1, 85))
+        assert main_seqs == list(range(1, 86))  # 含线路板行
         wb.close()
 
 

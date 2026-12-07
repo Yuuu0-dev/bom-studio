@@ -322,21 +322,60 @@
       });
     });
 
-    // v1.1：三个数据源入口（复用同一个文件选择对话框）。
+    // v1.2：三个数据源入口——选择按钮 + 拖拽（问题1：所有文件入口都能拖）。
     function bindDataSource(buttonId, inputId, label) {
       var btn = $(buttonId);
-      if (!btn) { return; }
+      var input = $(inputId);
+      if (!btn || !input) { return; }
       btn.addEventListener('click', function () {
         showError('');
         call('pick_file').then(function (path) {
           if (path) {
-            $(inputId).value = path;
+            input.value = path;
             setStatus(label + '已设置：' + path.split(/[\\/]/).pop());
           } else {
             setStatus('未选择' + label + '，窗口保持打开');
           }
         }).catch(function (error) {
           showError('选择' + label + '失败：' + (error.message || String(error)));
+        });
+      });
+      // 拖拽区：整个 datasource-item 容器 + 输入框本身都接受拖放。
+      var zone = input.closest ? input.closest('.datasource-item') : input.parentNode;
+      if (!zone) { zone = input; }
+      zone.classList.add('ds-dropzone');
+      zone.addEventListener('dragover', function (event) {
+        event.preventDefault();
+        if (event.dataTransfer) { event.dataTransfer.dropEffect = 'copy'; }
+        zone.classList.add('dragging');
+      });
+      zone.addEventListener('dragleave', function (event) {
+        // 只在真正离开容器时清除高亮，避免子元素间移动闪烁。
+        if (!zone.contains(event.relatedTarget)) { zone.classList.remove('dragging'); }
+      });
+      zone.addEventListener('drop', function (event) {
+        event.preventDefault();
+        zone.classList.remove('dragging');
+        var file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+        var path = file && (file.path || '');
+        if (!path) {
+          showError(label + '拖拽未拿到完整路径（只拿到「' +
+            (file && file.name ? file.name : '未知') +
+            '」）。请点击「选择」或把完整路径粘贴到输入框。');
+          return;
+        }
+        showError('');
+        // 复用后端 handle_drop 做存在性/格式校验，但只填入本输入框，不改主 BOM 文件。
+        call('handle_drop', path).then(function (payload) {
+          if (payload && payload.ok) {
+            input.value = payload.path || path;
+            setStatus(label + '已拖入：' + path.split(/[\\/]/).pop());
+          } else {
+            showError(label + '拖入失败：' +
+              ((payload && payload.message) || '文件不可读'));
+          }
+        }).catch(function (error) {
+          showError(label + '拖入校验失败：' + (error.message || String(error)));
         });
       });
     }

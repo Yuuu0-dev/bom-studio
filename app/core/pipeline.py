@@ -100,6 +100,8 @@ class BomStudioService:
                 "skipped_signature_count": len(raw.signature_rows) + skipped_invalid,
                 "merged_filled_cells": int(raw.meta.get("merged_filled_cells", 0)),
                 "material_match": match_stats,
+                # 问题6：板子信息行（单板尺寸/板材），保持原格式并写到编制行前一行。
+                "board_info": self._extract_board_info(raw),
             },
         )
 
@@ -107,6 +109,8 @@ class BomStudioService:
             Renumberer().renumber(document)
         if self.options.qty_recompute:
             Renumberer().recompute_qty(document)
+        # 问题2：同规格族内按数值升序（100Ω→120Ω→220Ω），替代料跟随主供。
+        Renumberer().sort_by_spec_value(document)
 
         _emit(progress, "validate", 85, "正在校验序号与用量")
         warnings: List[Dict[str, Any]] = []
@@ -263,7 +267,10 @@ class BomStudioService:
         # 只靠 meta_rows 标记不够：真实样本元信息行多列非空，必须按表头位置硬切。
         start = header_row + 1 if header_row >= 0 else 0
         for index in range(start, len(raw.values)):
-            if index in excluded:
+            # 问题6：板子信息行（线路板+单板尺寸）是真实物料行，模板里作为
+            # "线路板"独立成行放在编制前一行；从 meta 排除集里放行它。
+            is_board = self._is_board_row(raw.values[index]) if index in excluded else False
+            if index in excluded and not is_board:
                 continue
             values = raw.values[index]
             if not any(cell for cell in values):
@@ -276,6 +283,10 @@ class BomStudioService:
                 return values[col]
 
             code = cell("CODE")
+            # 问题4：编码列不得混入位号（源文件"TVS2,"/"LED1"占了编码位）。
+            # 形态像位号（字母+数字，可带尾逗号）的编码一律清空，保持格式留白。
+            if self._looks_like_refdes_code(code):
+                code = ""
             refdes_text = cell("REF_DES")
             # 合并虚值还原：代号/序号列若是被合并填充的，视为该行无自身位号/序号。
             refdes_col = cmap.get("REF_DES")
@@ -287,17 +298,26 @@ class BomStudioService:
                 seq_text_source = ""
             name = cell("NAME")
             spec = cell("SPEC")
-            note = cell("NOTE")
+            note = self._clean_note(cell("NOTE"))
 
             if self._is_repeated_header(code, refdes_text):
                 continue
-            if self._is_pseudo_row(refdes_text, code, name, note):
+            # 板子行代号是整机型号，会被伪行判据误伤；它已在后面特判，这里放行。
+            if not is_board and self._is_pseudo_row(refdes_text, code, name, note):
                 continue
             if not any((code, refdes_text, name, spec)):
                 continue
 
             # 合并单元格可能把"序号"数字填进位号列：纯数字不算位号，归一为空。
-            if re.fullmatch(r"\d+(?:\.\d+)?", refdes_text):
+            if is_board:
+                # 板子行代号列是整机型号（XT-2620-Z VER1.1），不是位号；
+                # 名称统一"线路板"，规格保留整板说明原格式（对齐模板 R86）。
+                refdes = RefDesSet()
+                refdes_text = ""
+                name = "线路板"
+                spec = self._extract_board_info(raw)
+                code = ""
+            elif re.fullmatch(r"\d+(?:\.\d+)?", refdes_text):
                 refdes = RefDesSet()
                 refdes_text = ""
             elif not self._refdes_shape_valid(refdes_text):
@@ -336,6 +356,51 @@ class BomStudioService:
             row.is_multilayer = index in multilayer
             rows.append(row)
         return rows, skipped_invalid
+
+    @staticmethod
+    def _looks_like_refdes_code(code: str) -> bool:
+        """问题4：子件编码列里混入的位号（TVS2, / LED1 / D8）判据。
+
+        仅识别"字母前缀+数字（可带尾逗号/空格）"的纯位号形态；
+        真编码（纯数字料号 011106 / 113032-1 / AB12CD）不受影响。
+        """
+        text = unicodedata.normalize("NFKC", str(code or "").strip()).strip(" ,，")
+        if not text:
+            return False
+
+        def is_refdes_token(token: str) -> bool:
+            m = re.fullmatch(r"([A-Za-z]{1,4})(\d{1,5})([A-Za-z]?)", token)
+            if m is None:
+                return False
+            digits = m.group(2)
+            # 前导零定长码（C001/C006）是真编码，不是位号（对齐 ColumnInferencer）。
+            if len(digits) > 1 and digits.startswith("0"):
+                return False
+            return True
+
+        if is_refdes_token(text):
+            return True
+        tokens = [t.strip() for t in re.split(r"[,，、;；]", text) if t.strip()]
+        if len(tokens) >= 2 and all(is_refdes_token(t) for t in tokens):
+            return True
+        return False
+
+    @staticmethod
+    def _clean_note(note: str) -> str:
+        """问题4：备注只保留说明性文字，剔除编码/规格片段等不相干内容。
+
+        典型脏值：``113116  36CA``（料号+规格片段重复）。判据：
+        - 全是数字/料号/规格符号且无汉字 -> 空；
+        - 含汉字但只是规格型号大段重复 -> 保留（用户可自行判断），不做删除。
+        """
+        text = str(note or "").strip()
+        if not text:
+            return ""
+        # 纯编码/料号/规格符号（无汉字）视为不相干，清空。
+        if not re.search(r"[\u4e00-\u9fff]", text):
+            if re.fullmatch(r"[0-9A-Za-z\s,\-—_./%Ω]+", text):
+                return ""
+        return text
 
     @staticmethod
     def _refdes_shape_valid(text: str) -> bool:
@@ -421,6 +486,32 @@ class BomStudioService:
             seen.add(key)
             result.append(item)
         return result
+
+    @staticmethod
+    def _is_board_row(values: List[str]) -> bool:
+        """是否板子信息行（代号列是型号、规格列含单板尺寸，名称列是整板说明）。"""
+        joined = " ".join(str(v or "") for v in values)
+        return bool(re.search(r"单板尺寸|加工艺边|FR-?4|绿油白字", joined, re.IGNORECASE))
+
+    @staticmethod
+    def _extract_board_info(raw: RawSheet) -> str:
+        """提取板子信息行（含"单板尺寸"/"FR-4"等），保持原文本原格式。
+
+        该行在源文件里是 meta_row（序号+代号+用量+单位+整板说明），
+        不作为物料行参与整理，但要原样写到"编制"行前一行（问题6）。
+        """
+        for index in sorted(set(raw.meta_rows) | set(raw.title_rows)):
+            if index < 0 or index >= len(raw.values):
+                continue
+            joined = " ".join(str(v or "") for v in raw.values[index])
+            if not re.search(r"单板尺寸|加工艺边|FR-?4|绿油|板材", joined, re.IGNORECASE):
+                continue
+            # 优先取含"单板尺寸/FR-4"的最长文本单元格，保留换行原格式。
+            candidates = [str(v).strip() for v in raw.values[index] if v and
+                          re.search(r"单板尺寸|FR-?4|绿油|板材", str(v), re.IGNORECASE)]
+            if candidates:
+                return max(candidates, key=len)
+        return ""
 
     @staticmethod
     def _build_stats(

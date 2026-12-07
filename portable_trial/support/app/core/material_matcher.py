@@ -71,9 +71,67 @@ COMPONENT_TYPES: Tuple[str, ...] = (
     "贴片电阻", "贴片电感", "贴片磁珠", "贴片晶振", "贴片蜂鸣器", "贴片继电器",
     "贴片信号继电器", "贴片运算放大器", "贴片降压电源芯片", "贴片线性稳压器",
     "贴片接口芯片", "贴片电机驱动芯片", "贴片存储芯片", "贴片逻辑芯片", "贴片时钟芯片",
-    "贴片MCU芯片", "贴片芯片", "插件电解电容", "插件超级电容", "插件插座", "插件电阻",
+    "贴片MCU芯片", "贴片芯片",
+    # 插件类：必须排在"贴片*"同义词之前判断，避免"插件压敏电阻"被判为"贴片电阻"。
+    "插件电解电容", "插件超级电容", "插件插座", "插件电阻", "插件电容", "插件二极管",
+    "插件三极管", "插件电感", "插件晶振", "插件蜂鸣器", "插件继电器", "插件数码管",
+    "插件开关", "插件连接器", "插件接线端子", "压敏电阻", "插件压敏电阻",
     "WIFI模块", "接插件", "保险丝", "线路板", "连接器", "继电器", "晶振", "蜂鸣器",
+    "数码管", "轻触开关", "开关",
 )
+
+# 插件/直插判据：规格或名称里出现这些词时，器件是插件件，绝不能写成"贴片*"。
+THROUGH_HOLE_PATTERN = re.compile(
+    r"插件|直插|插件式|穿孔|DIP|THT|压敏电阻|数码管|轻触开关|接线端子|"
+    r"P=\d|针|排针|排母", re.IGNORECASE
+)
+
+
+def is_through_hole(text: str) -> bool:
+    """是否插件件（问题5：ZNR/CN/SW/LED 不得写成贴片）。"""
+    return bool(THROUGH_HOLE_PATTERN.search(_norm(text)))
+
+
+def normalize_mounted_type(name: str, spec: str) -> str:
+    """纠正名称的贴片/插件误判：插件特征命中时把"贴片X"改写为"插件X"。
+
+    只改安装方式前缀，不碰器件本体类型；本体识别交给 guess_component_type。
+    """
+    result = str(name or "").strip()
+    if not result:
+        return result
+    combined = name + " " + spec
+    if is_through_hole(combined) and result.startswith("贴片"):
+        # 优先用 COMPONENT_TYPES 里的插件同名词，保证词表统一。
+        body = result[2:]
+        for kind in COMPONENT_TYPES:
+            if kind.startswith("插件") and kind[2:] == body:
+                return kind
+        return "插件" + body
+    return result
+
+
+def extract_params_from_row(spec: str, name: str, code: str) -> str:
+    """规格只有文字概述时，从同行其它列提取参数补入（问题6）。
+
+    - 若 spec 已含数字参数（阻值/容值/尺寸/型号数字），原样返回；
+    - 否则从 name / code 中挑含数字且像参数的片段补到 spec 前；
+    - 纯汉字说明（如"平口，注意按键长且扁…"）没有可用参数时原样保留。
+    """
+    result = str(spec or "").strip()
+    if re.search(r"\d", result):
+        return result
+    # 名称里往往混写规格（"插件数码管PE0304ARNW1,0.30英寸…"）；取含数字部分。
+    candidate = str(name or "").strip()
+    if candidate and re.search(r"\d", candidate) and candidate != result:
+        # 去掉开头已作为类型的纯汉字词，保留含数字的参数段。
+        parts = [p.strip() for p in re.split(r"[,，]", candidate) if p.strip()]
+        param_parts = [p for p in parts if re.search(r"\d", p)]
+        if param_parts:
+            return ",".join(param_parts) + (("，" + result) if result else "")
+    if re.search(r"\d", str(code or "")):
+        return (result + "，" if result else "") + f"编码{code}"
+    return result
 
 
 @dataclass
@@ -245,8 +303,35 @@ class CatalogIndex:
 
 
 def guess_component_type(spec: str, fallback_name: str = "") -> str:
-    """从规格/原名称猜测元器件基本类型（第 4 级兜底）。"""
+    """从规格/原名称猜测元器件基本类型（第 4 级兜底）。
+
+    问题5修复：先判插件/直插，插件件优先返回"插件*"类型，绝不落到"贴片*"。
+    """
     text = _norm(fallback_name) + " " + _norm(spec)
+    through = is_through_hole(text)
+    # 插件件专用词表：长词优先，确保"插件压敏电阻"先于"插件电阻"命中。
+    through_kinds = [k for k in COMPONENT_TYPES if k.startswith("插件") or k in (
+        "压敏电阻", "数码管", "轻触开关", "开关", "接线端子", "接插件",
+    )]
+    if through:
+        for kind in sorted(through_kinds, key=len, reverse=True):
+            if _norm(kind) in text:
+                return kind
+        # 插件特征命中但无明确器件词：按本体关键词给插件类型。
+        if "电阻" in text or "压敏" in text:
+            return "插件电阻"
+        if "电容" in text:
+            return "插件电容"
+        if "二极管" in text:
+            return "插件二极管"
+        if "插座" in text or "连接器" in text or "端子" in text:
+            return "插件插座"
+        if "数码管" in text or "显示" in text:
+            return "插件数码管"
+        if "开关" in text or "按键" in text:
+            return "插件开关"
+        return "插件元件"
+    # 贴片件：仍按原词表长词优先。
     for kind in sorted(COMPONENT_TYPES, key=len, reverse=True):
         if _norm(kind) in text:
             return kind
@@ -273,23 +358,38 @@ def guess_component_type(spec: str, fallback_name: str = "") -> str:
 def match_material(code: str, name: str, spec: str,
                    stock: Optional[StockIndex] = None,
                    catalog: Optional[CatalogIndex] = None) -> MatchResult:
-    """4 级链匹配，返回规范化的 (子件名称, 子件规格)。"""
+    """4 级链匹配，返回规范化的 (子件名称, 子件规格)。
+
+    每级返回前都做两道后处理：
+      - normalize_mounted_type：插件件不得写成贴片（问题5）；
+      - extract_params_from_row：规格只有文字时从名称/编码补参（问题6）。
+    """
     # 1. 现存量按编码
     if stock is not None:
         hit = stock.find_by_code(code)
         if hit is not None:
-            return MatchResult(name=hit.name or name, spec=hit.spec or spec, level=1, source="现存量")
+            final_name = normalize_mounted_type(hit.name or name, hit.spec or spec)
+            return MatchResult(name=final_name,
+                               spec=extract_params_from_row(hit.spec or spec, name, code),
+                               level=1, source="现存量")
     # 2. 仓库材料表按编码
     if catalog is not None:
         hit = catalog.find_by_code(code)
         if hit is not None:
-            return MatchResult(name=hit.name or name, spec=hit.spec or spec, level=2, source="仓库材料表")
+            final_name = normalize_mounted_type(hit.name or name, hit.spec or spec)
+            return MatchResult(name=final_name,
+                               spec=extract_params_from_row(hit.spec or spec, name, code),
+                               level=2, source="仓库材料表")
     # 3. 现存量按规格 90% 相似
     if stock is not None and spec:
         hit = stock.find_by_spec(spec)
         if hit is not None:
-            return MatchResult(name=hit.name or guess_component_type(spec, name),
-                               spec=hit.spec or spec, level=3, source="现存量(规格相似)")
+            final_name = normalize_mounted_type(hit.name or guess_component_type(spec, name), spec)
+            return MatchResult(name=final_name, spec=hit.spec or spec,
+                               level=3, source="现存量(规格相似)")
     # 4. 基本类型兜底：名称写类型，其余写规格
     kind = guess_component_type(spec, name)
-    return MatchResult(name=kind, spec=spec or name, level=4, source="基本类型兜底")
+    kind = normalize_mounted_type(kind, spec + " " + name)
+    return MatchResult(name=kind,
+                       spec=extract_params_from_row(spec or name, name, code),
+                       level=4, source="基本类型兜底")

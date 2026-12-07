@@ -204,7 +204,8 @@ class TestRealSampleRegression:
 
     def test_real_row_counts(self, real_result):
         stats = real_result.stats
-        assert stats["main_rows"] == 84
+        # v1.2：板子信息行（线路板/拼板尺寸）作为独立物料行保留在编制行前一行。
+        assert stats["main_rows"] == 85  # 原 84 + 线路板 1 行
         assert stats["alt_rows"] == 7
         assert stats["skipped_signature"] == 5
 
@@ -218,13 +219,17 @@ class TestRealSampleRegression:
 
     def test_real_sequence_one_to_84(self, real_result):
         mains = [r for r in real_result.document.rows if r.row_type is RowType.MAIN]
-        assert [r.seq for r in mains] == list(range(1, 85))
-        assert {r.side for r in mains} == {Side.A, Side.B}
+        assert [r.seq for r in mains] == list(range(1, 86))  # 含线路板行
+        # 线路板行不分面（Side.UNKNOWN），其余物料行含 A/B 面。
+        assert {Side.A, Side.B} <= {r.side for r in mains}
+        assert {r.side for r in mains} <= {Side.A, Side.B, Side.UNKNOWN}
 
     def test_real_qty_equals_refdes_count(self, real_result):
         for row in real_result.document.rows:
             if row.row_type is RowType.MAIN:
-                assert int(row.qty) == row.refdes.count()
+                # 线路板行无位号，按 1 块计（对齐规范清单模板）。
+                expected = 1 if row.name == "线路板" else row.refdes.count()
+                assert int(row.qty) == expected
             else:
                 assert row.qty == 0.0
 

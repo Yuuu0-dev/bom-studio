@@ -116,8 +116,13 @@ class BomWriter:
             qty_value: Any = ""
             if is_main:
                 qty_value = int(round(float(row.qty)))
+            # 问题2：序号用规范清单模板原公式，按代号列非空计数。
+            # Excel 中删/增任意行后自动连续（删掉某行代号即不再计数）。
+            seq_value: Any = (
+                f'=IF(B{r}="","",COUNTIF($B${first_data_row}:B{r},"<>"))' if is_main else ""
+            )
             values: List[Any] = [
-                row.seq if is_main else "",
+                seq_value,
                 row.refdes_text if is_main else "",
                 row.code,
                 qty_value,
