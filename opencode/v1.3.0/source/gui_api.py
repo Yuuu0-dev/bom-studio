@@ -23,11 +23,13 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import binascii
 import ctypes
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -533,6 +535,59 @@ class GuiApi:
             "version": self.version_number,
         }
 
+    # ---------- 内置数据源 ----------
+    def _builtin_dir(self) -> Path:
+        directory = self.root / "内置数据"
+        directory.mkdir(parents=True, exist_ok=True)
+        return directory
+
+    @staticmethod
+    def _sha256(path: Path) -> str:
+        digest = hashlib.sha256()
+        with path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1 << 20), b""):
+                digest.update(chunk)
+        return digest.hexdigest()
+
+    def builtin_sources(self) -> Dict[str, Any]:
+        """返回 EXE 内置的标准模板 / 现存量 / 仓库材料表路径。"""
+        directory = self._builtin_dir()
+        def find(*keywords: str) -> str:
+            for candidate in sorted(directory.iterdir()):
+                if candidate.is_file() and any(k in candidate.name for k in keywords):
+                    return str(candidate)
+            return ""
+        return {
+            "ok": True,
+            "template": find("规范清单", "模板"),
+            "stock": find("现存量"),
+            "catalog": find("仓库材料"),
+        }
+
+    def _sync_builtin(self, options: Dict[str, Any]) -> None:
+        """把新拖入的数据源写回 EXE 内置目录（内容变化才写）。"""
+        directory = self._builtin_dir()
+        for key, keywords in (
+            ("template_path", ("规范清单", "模板")),
+            ("stock_path", ("现存量",)),
+            ("catalog_path", ("仓库材料",)),
+        ):
+            source = str(options.get(key, "") or "").strip()
+            if not source or not os.path.isfile(source):
+                continue
+            src = Path(source)
+            existing = ""
+            for candidate in directory.iterdir():
+                if candidate.is_file() and any(k in candidate.name for k in keywords):
+                    existing = str(candidate)
+                    break
+            if existing and self._sha256(Path(existing)) == self._sha256(src):
+                continue
+            try:
+                shutil.copy2(src, directory / src.name)
+            except OSError:
+                pass
+
     # ---------- 处理 ----------
     def process(
         self,
@@ -549,6 +604,7 @@ class GuiApi:
         effective: Dict[str, Any] = {}
         if isinstance(options, dict):
             effective = dict(options)
+        self._sync_builtin(effective)
         result = run_worker(self.root, target, self.output_dir, effective)
         if result.get("ok"):
             self.last_result = result
@@ -593,4 +649,4 @@ class GuiApi:
     # ---------- 元信息 ----------
     def version(self) -> str:
         """返回版本串（前端直接显示在右上角）。"""
-        return f"BOM Studio v{self.version_number} · 双环境通用版"
+        return f"BOM Studio v{self.version_number}"

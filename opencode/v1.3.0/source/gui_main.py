@@ -219,6 +219,8 @@ def invoke(api: GuiApi, name: str, args: Sequence[Any]) -> Any:
         return api.version()
     if name == "initial":
         return api.initial()
+    if name == "builtin_sources":
+        return api.builtin_sources()
     return {"ok": False, "message": f"未知接口：{name}"}
 
 
@@ -421,6 +423,8 @@ def run_panel(server: PanelHTTPServer, state: PanelState, serve_only: bool) -> i
             if serve_only:
                 continue
             now = time.time()
+            if browser_process is not None and browser_process.poll() is not None:
+                break
             if not browser_started:
                 # 浏览器没起来但消息框已提示，保留服务让用户手动访问。
                 if now - state.started_at > NO_BROWSER_TIMEOUT_SECONDS:

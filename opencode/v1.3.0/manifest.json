@@ -1,7 +1,7 @@
 {
   "project": "P001_BOMStudio",
   "tool_version": "1.3.0",
-  "generated_at": "2026-12-07T14:46:48",
+  "generated_at": "2026-12-07T15:37:54",
   "artifacts": {
     "input": {
       "path": "E:\\Users\\Administrator\\Desktop\\opencode\\Workplace\\输出文件\\P001_BOMStudio\\v1.3.0\\BOMStudio_v1.3.0_双环境通用版\\uploads\\XT-2620-Z焊接清单.xlsx",
@@ -13,7 +13,7 @@
     },
     "exe": {
       "path": "E:\\Users\\Administrator\\Desktop\\opencode\\Workplace\\输出文件\\P001_BOMStudio\\v1.3.0\\BOMStudio_v1.3.0_双环境通用版\\BOMStudio.exe",
-      "sha256": "da5677607de209d9cccbda9894dda2b7677f551acde75316287930f003acc471"
+      "sha256": "f3154eafffbb24cb5c44fec835d1a130da7c2389d5f57013b611a4b8ba8b2696"
     }
   },
   "verification": {
