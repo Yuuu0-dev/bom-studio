@@ -23,17 +23,21 @@
 from __future__ import annotations
 
 import base64
+from collections import deque
+import hashlib
 import binascii
 import ctypes
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from ctypes import wintypes
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 LAUNCHER_TITLE: str = "BOM 清单整理工具"
 DIALOG_FILTER: str = "Excel 文件\0*.xls;*.xlsx\0所有文件\0*.*\0"
@@ -150,9 +154,15 @@ def worker_script(root: Path) -> Path:
 
 
 def default_output_dir(root: Path) -> str:
-    """默认输出到桌面；桌面不可用时退回包内 out 目录。"""
-    desktop = Path.home() / "Desktop"
-    return str(desktop if desktop.is_dir() else root / "out")
+    """v1.3.0：统一输出到 Workplace 的项目/工具/版本隔离目录。"""
+    target = Path(
+        r"E:\Users\Administrator\Desktop\opencode\Workplace\输出文件\P001_BOMStudio\v1.3.0"
+    )
+    try:
+        target.mkdir(parents=True, exist_ok=True)
+        return str(target)
+    except OSError:
+        return str(root / "out")
 
 
 def no_window_flags() -> int:
@@ -246,7 +256,10 @@ def native_pick_file() -> str:
         # create_unicode_buffer 保留嵌入的 \0，过滤串才能被 Win32 正确解析。
         filter_buffer = ctypes.create_unicode_buffer(DIALOG_FILTER)
         dialog.lStructSize = ctypes.sizeof(_OpenFileNameW)
-        dialog.hwndOwner = None
+        try:
+            dialog.hwndOwner = ctypes.windll.user32.GetForegroundWindow()
+        except Exception:
+            dialog.hwndOwner = None
         dialog.hInstance = None
         dialog.lpstrFilter = ctypes.cast(filter_buffer, wintypes.LPCWSTR)
         dialog.lpstrCustomFilter = None
@@ -296,6 +309,182 @@ def validate_source(path: str) -> Optional[Dict[str, Any]]:
             "output_path": "",
         }
     return None
+
+
+# ---------- 按文件名定位原始文件 ----------
+# 企业加密环境下，浏览器 FileReader 拿到的是密文；但文件路径本身是明文。
+# 因此拖拽时只记录文件名，整理时由本进程（白名单 python）在常用目录里
+# 找到原始路径，交给 worker 读取明文。这样既不弹选择框，也不会读到密文。
+
+_SEARCH_EXTS = (".xls", ".xlsx", ".xlsm", ".csv")
+_SEARCH_SKIP_DIRS = {
+    "windows", "winsxs", "program files", "program files (x86)", "programdata",
+    "$recycle.bin", "system volume information", "appdata", "node_modules",
+    ".git", ".svn", "venv", ".venv", "runtime", "dist_build", "__pycache__",
+    "site-packages", "recovery", "boot", "efi", "perflogs", "msocache",
+    "config.msi", "windows.old",
+}
+
+
+def _norm_file_name(value: Any) -> str:
+    base = Path(str(value or "").replace("\\", "/")).name.strip().strip('"')
+    return base.strip()
+
+
+def _existing_dir(value: Any) -> Optional[Path]:
+    try:
+        path = Path(str(value or "").strip().strip('"'))
+        if path.is_file():
+            path = path.parent
+        if path.is_dir():
+            return path
+    except (OSError, ValueError):
+        return None
+    return None
+
+
+def _fixed_drive_roots() -> List[Path]:
+    """只返回本机固定盘（排除 C 盘与网络盘），避免扫描时卡在断开的映射盘。"""
+    roots: List[Path] = []
+    try:
+        mask = ctypes.windll.kernel32.GetLogicalDrives()
+        for index, letter in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ"):
+            if not mask & (1 << index) or letter == "C":
+                continue
+            root = f"{letter}:\\"
+            if ctypes.windll.kernel32.GetDriveTypeW(ctypes.c_wchar_p(root)) == 3:
+                roots.append(Path(root))
+    except Exception:  # noqa: BLE001 - 取不到盘符只是少几个搜索根
+        pass
+    return roots
+
+
+def _search_roots(root: Path, extra: Sequence[str] = ()) -> List[Path]:
+    roots: List[Path] = []
+
+    def add(value: Any) -> None:
+        directory = _existing_dir(value)
+        if directory is not None and directory not in roots:
+            roots.append(directory)
+
+    for item in extra:
+        add(item)
+
+    home = Path.home()
+    for sub in (
+        "Desktop", "Downloads", "Documents",
+        "OneDrive/Desktop", "OneDrive/Downloads", "OneDrive/文档",
+    ):
+        add(home / sub)
+    add(Path(tempfile.gettempdir()) / "opencode")
+    add(Path(tempfile.gettempdir()))
+    add(root)
+    try:
+        resolved = root.resolve()
+        for parent in resolved.parents:
+            if parent.name == "输出文件":
+                add(parent.parent / "输入文件")
+                break
+    except OSError:
+        pass
+    for drive in _fixed_drive_roots():
+        add(drive)
+    return roots
+
+
+def _best_candidate(paths: Sequence[str], mtime_hint: float = 0.0) -> str:
+    # 同名时优先选「内置数据」之外的原始文件：内置数据是上一次整理后写回的副本，
+    # 用户刚拖入的新文件不应被旧副本顶掉。
+    pool = [
+        item for item in paths
+        if "\\内置数据\\" not in item and "/内置数据/" not in item
+    ]
+    if not pool:
+        pool = list(paths)
+    best = ""
+    best_key = None
+    for raw in pool:
+        try:
+            mtime = os.path.getmtime(raw)
+        except OSError:
+            mtime = 0.0
+        if mtime_hint:
+            key = (-abs(mtime - mtime_hint), mtime)
+        else:
+            key = (0.0, mtime)
+        if best_key is None or key > best_key:
+            best, best_key = raw, key
+    return best
+
+
+def find_file_by_name(
+    root: Path,
+    name: str,
+    extra: Sequence[str] = (),
+    mtime_hint: float = 0.0,
+    budget: float = 4.5,
+) -> str:
+    """在常用目录按文件名找原始文件；找到返回绝对路径，找不到返回空串。
+
+    ``mtime_hint`` 来自浏览器 ``File.lastModified``（秒），用于同名文件时
+    优先选择刚拖入的那个。
+    """
+    target = _norm_file_name(name)
+    if not target or Path(target).suffix.lower() not in _SEARCH_EXTS:
+        return ""
+
+    roots = _search_roots(root, extra)
+
+    # 1) 顶层直接命中：桌面/下载/输入文件里的文件通常就在第一层，最快。
+    direct: List[str] = []
+    for base in roots:
+        try:
+            with os.scandir(base) as iterator:
+                for entry in iterator:
+                    try:
+                        if entry.is_file(follow_symlinks=False) and entry.name.lower() == target.lower():
+                            direct.append(os.path.abspath(entry.path))
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    if direct:
+        return _best_candidate(direct, mtime_hint)
+
+    # 2) 限时广度优先：只在下沉目录里找，超时即停，不阻塞整理按钮。
+    deadline = time.monotonic() + max(1.0, float(budget))
+    found: List[str] = []
+    seen: set = set()
+    queue = deque((base, 0) for base in roots)
+    while queue and time.monotonic() < deadline:
+        directory, depth = queue.popleft()
+        key = str(directory).lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            with os.scandir(directory) as iterator:
+                for entry in iterator:
+                    if time.monotonic() >= deadline:
+                        break
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            if depth >= 5:
+                                continue
+                            low = entry.name.lower()
+                            if low in _SEARCH_SKIP_DIRS or low.startswith("."):
+                                continue
+                            queue.append((Path(entry.path), depth + 1))
+                        elif entry.is_file(follow_symlinks=False):
+                            if entry.name.lower() == target.lower():
+                                found.append(os.path.abspath(entry.path))
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+        if len(found) >= 3:
+            break
+    return _best_candidate(found, mtime_hint)
 
 
 def run_worker(
@@ -425,7 +614,7 @@ class GuiApi:
         output_dir: str = "",
         default_formula: bool = True,
     ) -> None:
-        self.root = root
+        self.root = Path(root).resolve()
         self.version_number: str = read_version(root)
         self.initial_file: str = str(initial_file or "").strip().strip('"')
         self.output_dir: str = str(output_dir or "").strip()
@@ -524,6 +713,94 @@ class GuiApi:
             "version": self.version_number,
         }
 
+    # ---------- 内置数据源 ----------
+    def _builtin_dir(self) -> Path:
+        directory = self.root / "内置数据"
+        directory.mkdir(parents=True, exist_ok=True)
+        return directory
+
+    @staticmethod
+    def _sha256(path: Path) -> str:
+        digest = hashlib.sha256()
+        with path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1 << 20), b""):
+                digest.update(chunk)
+        return digest.hexdigest()
+
+    def builtin_sources(self) -> Dict[str, Any]:
+        """返回 EXE 内置的标准模板 / 现存量 / 仓库材料表路径。"""
+        directory = self._builtin_dir()
+        def find(*keywords: str) -> str:
+            for candidate in sorted(directory.iterdir()):
+                if candidate.is_file() and any(k in candidate.name for k in keywords):
+                    return str(candidate)
+            return ""
+        return {
+            "ok": True,
+            "template": find("规范清单", "模板"),
+            "stock": find("现存量"),
+            "catalog": find("仓库材料"),
+        }
+
+    def _sync_builtin(self, options: Dict[str, Any]) -> None:
+        """把新拖入的数据源写回 EXE 内置目录（内容变化才写）。"""
+        directory = self._builtin_dir()
+        for key, keywords in (
+            ("template_path", ("规范清单", "模板")),
+            ("stock_path", ("现存量",)),
+            ("catalog_path", ("仓库材料",)),
+        ):
+            source = str(options.get(key, "") or "").strip()
+            if not source or not os.path.isfile(source):
+                continue
+            src = Path(source)
+            existing = ""
+            for candidate in directory.iterdir():
+                if candidate.is_file() and any(k in candidate.name for k in keywords):
+                    existing = str(candidate)
+                    break
+            if existing and self._sha256(Path(existing)) == self._sha256(src):
+                continue
+            try:
+                # 同名类别只保留最新一份，避免 find() 按文件名排序拿到旧数据。
+                for candidate in list(directory.iterdir()):
+                    if not candidate.is_file() or candidate.name == src.name:
+                        continue
+                    if any(k in candidate.name for k in keywords):
+                        candidate.unlink()
+                shutil.copy2(src, directory / src.name)
+            except OSError:
+                pass
+
+    # ---------- 按文件名定位 ----------
+    def resolve_file(self, file_name: str = "", mtime_ms: Any = 0) -> Dict[str, Any]:
+        """把拖入时拿到的文件名解析成原始绝对路径（不读取文件内容）。"""
+        raw = str(file_name or "").strip().strip('"')
+        if not raw:
+            return {"ok": False, "path": "", "name": "", "message": "未提供文件名。"}
+        if os.path.isfile(raw):
+            absolute = os.path.abspath(raw)
+            return {"ok": True, "path": absolute, "name": Path(absolute).name}
+        name = _norm_file_name(raw)
+        try:
+            hint = float(mtime_ms or 0) / 1000.0
+        except (TypeError, ValueError):
+            hint = 0.0
+        found = find_file_by_name(
+            self.root,
+            name,
+            [self.initial_file, self.current_path, self.last_output_path],
+            hint,
+        )
+        if found:
+            return {"ok": True, "path": found, "name": Path(found).name}
+        return {
+            "ok": False,
+            "path": "",
+            "name": name,
+            "message": f"没有在常用目录找到「{name}」，请在弹出的窗口中选择该文件。",
+        }
+
     # ---------- 处理 ----------
     def process(
         self,
@@ -532,6 +809,20 @@ class GuiApi:
     ) -> Dict[str, Any]:
         """执行整理：转发给白名单 worker，回传统计 / 警告 / 预览 / 输出路径。"""
         target = str(path or self.current_path or "").strip().strip('"')
+        # 前端可能只传文件名（拖拽路径不可见）；先解析成原始绝对路径。
+        if target and not os.path.isfile(target):
+            resolved = self.resolve_file(target).get("path") or ""
+            if resolved:
+                target = resolved
+        # 浏览器上传的临时副本在加密环境下是密文，能定位到原文件就改用原文件。
+        try:
+            upload_root = uploads_dir(self.root).resolve()
+            if target and Path(target).resolve().parent == upload_root:
+                original = find_file_by_name(self.root, Path(target).name, [self.initial_file])
+                if original:
+                    target = original
+        except (OSError, ValueError):
+            pass
         error = validate_source(target)
         if error is not None:
             return error
@@ -540,6 +831,18 @@ class GuiApi:
         effective: Dict[str, Any] = {}
         if isinstance(options, dict):
             effective = dict(options)
+        # 三个数据源同理：只拿到文件名时先解析；解析不到就退回内置数据。
+        for key in ("template_path", "stock_path", "catalog_path"):
+            value = str(effective.get(key, "") or "").strip()
+            if not value:
+                continue
+            if not os.path.isfile(value):
+                resolved = self.resolve_file(value).get("path") or ""
+                if resolved:
+                    effective[key] = resolved
+                else:
+                    effective.pop(key, None)
+        self._sync_builtin(effective)
         result = run_worker(self.root, target, self.output_dir, effective)
         if result.get("ok"):
             self.last_result = result
@@ -584,4 +887,4 @@ class GuiApi:
     # ---------- 元信息 ----------
     def version(self) -> str:
         """返回版本串（前端直接显示在右上角）。"""
-        return f"BOM Studio v{self.version_number} · 双环境通用版"
+        return f"BOM Studio v{self.version_number}"

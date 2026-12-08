@@ -55,11 +55,24 @@ COLUMN_ALIASES: Dict[str, Tuple[str, ...]] = {
         "Count", "Amount", "Num",
     ),
     "UNIT": ("计量单位", "单位", "Unit", "UOM"),
-    "NAME": ("子件名称", "名称", "物料名称", "品名", "Description", "Name", "Part Name"),
-    "SPEC": ("子件规格", "规格", "型号", "参数", "规格型号", "Spec", "Specification", "Value"),
+    # 参数值：Cadence 的 Comment / Value 列，以及中文清单的阻值/容值/感值列。
+    "PARAM": (
+        "参数", "参数值", "阻值", "容值", "感值", "值", "标称值",
+        "Comment", "Value", "Val", "Param", "Parameter",
+    ),
+    # 封装：只做规格拼接与排序依据，绝不当成子件编码。
+    "PACKAGE": (
+        "封装", "封装形式", "封装规格", "封装尺寸", "外壳", "外形",
+        "Package", "Footprint", "Case", "Body",
+    ),
+    "NAME": (
+        "子件名称", "名称", "物料名称", "品名", "器件名称", "器件类型", "元件类型",
+        "类别", "Description", "Name", "Part Name", "LibRef", "Library Ref", "Type",
+    ),
+    "SPEC": ("子件规格", "规格", "型号", "规格型号", "Spec", "Specification"),
     "NOTE": ("备注", "说明", "注释", "Note", "Remark", "Comment", "Description"),
     "SIDE_HINT": ("面别", "板面", "层面", "Side", "Layer", "Board Side", "Top Bottom"),
-    "EXTRA": ("封装", "品牌", "供应商", "Package", "Footprint", "Vendor", "Manufacturer"),
+    "EXTRA": ("品牌", "供应商", "厂家", "Vendor", "Manufacturer", "Brand"),
 }
 
 # 数字列负向排除：序号/编码/单价/坐标/点数虽是数字，但绝不是"用量"。
@@ -81,8 +94,12 @@ TITLE_HINT_PATTERN: str = r"材料清单|BOM|清单|List"
 # ---------- 输出 ----------
 OUTPUT_SUFFIX: str = "_整理_v1.xlsx"
 DEFAULT_OUTPUT_DIR: str = os.environ.get(
-    "BOMSTUDIO_OUTPUT_DIR", str(Path.home() / "Desktop")
+    "BOMSTUDIO_OUTPUT_DIR",
+    r"E:\Users\Administrator\Desktop\opencode\Workplace\输出文件\P001_BOMStudio\v1.3.0",
 )
+# v1.3.0：D 列基本用量公式所需的隐藏补偿列（可见列仍严格 8 列）。
+HIDDEN_COMPENSATION_COLUMN: str = "I"
+HIDDEN_COMPENSATION_HEADER: str = "补偿(隐藏)"
 STANDARD_HEADERS: Tuple[str, ...] = (
     "面别", "序号", "代号", "子件编码", "计量单位", "子件名称", "子件规格", "备注", "基本用量",
 )

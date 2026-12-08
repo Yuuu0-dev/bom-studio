@@ -45,6 +45,153 @@ def _spec_value(spec: str) -> float:
     return value
 
 
+# ---------- 通用器件分组排序（任意清单） ----------
+# 常规 BOM 的器件先后：无源 -> 分立 -> 集成 -> 机电 -> 结构。
+_TYPE_ORDER: tuple = (
+    "线路板",
+    "贴片电阻", "插件电阻", "电阻",
+    "贴片压敏电阻", "插件压敏电阻", "压敏电阻",
+    "贴片热敏电阻", "插件热敏电阻", "热敏电阻",
+    "贴片电容", "插件电容", "电容",
+    "贴片电解电容", "插件电解电容", "电解电容",
+    "贴片电感", "插件电感", "电感",
+    "贴片磁珠", "磁珠",
+    "贴片肖特基二极管", "肖特基二极管", "贴片稳压二极管", "稳压二极管",
+    "贴片TVS管", "TVS管", "贴片整流二极管", "贴片发光二极管", "发光二极管",
+    "贴片二极管", "插件二极管", "二极管", "桥堆", "整流桥",
+    "贴片三极管", "插件三极管", "三极管",
+    "贴片光耦", "插件光耦", "光耦",
+    "贴片MOS管", "插件MOS管", "MOS管",
+    "贴片芯片", "芯片",
+    "贴片晶振", "插件晶振", "晶振",
+    "蜂鸣器",
+    "继电器",
+    "接插件", "插件插座", "连接器", "接线端子", "插座",
+    "数码管",
+    "开关",
+    "保险丝",
+    "电池",
+    "电位器",
+    "变压器",
+    "模块",
+)
+
+# 封装由小到大：片式尺寸在前，二极管/三极管封装居中，插件/大功率在后。
+_PACKAGE_RANK: dict = {
+    "0201": 1, "0402": 2, "0603": 3, "0805": 4, "1206": 5,
+    "1210": 6, "1812": 7, "2010": 8, "2512": 9,
+    "SOD-523": 19, "SOD-323": 20, "SOD-123": 21, "SOD-80": 22,
+    "SMA": 25, "SMB": 26, "SMC": 27,
+    "SOT-23": 30, "SOT-223": 31, "SOT-89": 32,
+    "MSOP": 38, "SOP": 40, "SSOP": 41, "TSSOP": 42,
+    "QFN": 43, "DFN": 44, "QFP": 45, "LQFP": 46, "BGA": 47,
+    "TO-92": 50, "TO-220": 51,
+    "DIP": 55,
+}
+
+
+def _type_rank(name: str) -> int:
+    """器件类型排序位；未知类型排最后。"""
+    text = str(name or "")
+    for index, kind in enumerate(_TYPE_ORDER):
+        if kind and kind in text:
+            return index
+    return len(_TYPE_ORDER) + 1
+
+
+def _capacitance_pf(spec: str) -> float:
+    """容值归一到 pF：104/50V -> 100000，20P -> 20，10uF -> 10e6。"""
+    text = unicodedata.normalize("NFKC", str(spec or "")).strip().lower().replace("μ", "u")
+    if not text or re.match(r"^(nc|ns|n/?c)\b", text):
+        return float("inf")
+    match = re.match(r"^\s*(\d+(?:\.\d+)?)\s*(p|n|u|m)?\s*f", text)
+    if match:
+        factor = {"p": 1.0, "n": 1e3, "u": 1e6, "m": 1e9, "": 1.0}[match.group(2) or ""]
+        return float(match.group(1)) * factor
+    match = re.match(r"^(\d{3})(?!\d)", text)
+    if match:
+        code = match.group(1)
+        return float(int(code[:2]) * (10 ** int(code[2])))
+    match = re.match(r"^\s*(\d+(?:\.\d+)?)\s*(p|n|u|m)?\b", text)
+    if match:
+        factor = {"p": 1.0, "n": 1e3, "u": 1e6, "m": 1e9, "": 1.0}[match.group(2) or ""]
+        return float(match.group(1)) * factor
+    return float("inf")
+
+
+def _resistance_ohm(spec: str) -> float:
+    """阻值归一到 Ω：4.7K -> 4700，0R -> 0，100Ω -> 100。
+
+    只有「纯三位数字」才按 EIA 码（104 -> 100kΩ）解释；带 K/M/R/Ω 单位时
+    直接按数值×倍率，避免 100K 被当成 100 的三位码解析成 10Ω。
+    """
+    text = unicodedata.normalize("NFKC", str(spec or "")).strip().lower().replace("ω", "ω")
+    if not text or re.match(r"^(nc|ns|n/?c)\b", text):
+        return float("inf")
+    # 不要求单位后是词边界：4.7KNC 表示 4.7K 且不贴片，仍应按 4.7K 解析。
+    match = re.match(r"^\s*(\d+(?:\.\d+)?)\s*(k|m|r|ω|ohm)?", text)
+    if match:
+        number = match.group(1)
+        unit = (match.group(2) or "").lower()
+        if unit in ("k", "m", "r"):
+            factor = {"k": 1e3, "m": 1e6, "r": 1.0}[unit]
+            return float(number) * factor
+        if unit in ("ω", "ohm"):
+            return float(number)
+        if re.fullmatch(r"\d{3}", number):
+            return float(int(number[:2]) * (10 ** int(number[2])))
+        return float(number)
+    return float("inf")
+
+
+def _inductance_uh(spec: str) -> float:
+    """感值归一到 uH：4.7nH/10uH/2.2mH。
+
+    型号前缀可能带无关数字（EE8.3-10mH），所以先在整串里找「数值+单位」，
+    找不到才退回第一个数字。
+    """
+    text = unicodedata.normalize("NFKC", str(spec or "")).strip().lower().replace("μ", "u")
+    if not text:
+        return float("inf")
+    match = re.search(r"(\d+(?:\.\d+)?)\s*(p|n|u|m)?\s*h\b", text)
+    if match:
+        factor = {"p": 1e-6, "n": 1e-3, "u": 1.0, "m": 1e3, "": 1.0}[match.group(2) or ""]
+        return float(match.group(1)) * factor
+    match = re.search(r"\d+(?:\.\d+)?", text)
+    return float(match.group()) if match else float("inf")
+
+
+def _param_value(name: str, spec: str) -> float:
+    """组内参数值：电容/电阻/电感按物理量归一，其余取首个数字。"""
+    text = str(name or "")
+    if "电容" in text:
+        return _capacitance_pf(spec)
+    if "电阻" in text:
+        return _resistance_ohm(spec)
+    if "电感" in text:
+        return _inductance_uh(spec)
+    match = re.search(r"\d+(?:\.\d+)?", str(spec or ""))
+    return float(match.group()) if match else float("inf")
+
+
+def _package_rank(spec: str) -> int:
+    """封装由小到大排序位；识别不到排最后。"""
+    raw = unicodedata.normalize("NFKC", str(spec or "")).upper()
+    compact = re.sub(r"[\s\-_./]", "", raw)
+    # 长封装名优先：TSSOP 不能被 SOP 抢先，LQFP 不能被 QFP 抢先。
+    for size, rank in sorted(_PACKAGE_RANK.items(), key=lambda item: len(item[0]), reverse=True):
+        if re.sub(r"[\s\-_./]", "", size) in compact:
+            return rank
+    match = re.search(r"SOD-?\d{2,3}|SOT-?\d{2,3}|SOIC|SSOP|TSSOP|MSOP|SOP|QFN|DFN|QFP|LQFP|BGA|DIP|TO-?\d{2,3}", raw)
+    if match:
+        family = re.sub(r"\d+$", "", match.group(0))
+        for key, rank in _PACKAGE_RANK.items():
+            if key.replace("-", "") == family.replace("-", ""):
+                return rank
+        return 60
+    return 99
+
+
 class Renumberer:
     """序号/用量重算器。"""
 
@@ -52,13 +199,12 @@ class Renumberer:
         """主供行确定性重排。"""
         main_rows = [row for row in doc.rows if row.row_type is RowType.MAIN]
         side_split = bool(doc.meta.get("side_split", True))
+        # 行序此时已由 sort_by_component 排好；这里只按面别做稳定分组，
+        # 组内保持当前顺序，序号才不会与清单实际顺序脱节。
         if side_split:
-            ordered = sorted(
-                main_rows,
-                key=lambda row: (row.side.rank, row.source_index),
-            )
+            ordered = sorted(main_rows, key=lambda row: row.side.rank)
         else:
-            ordered = sorted(main_rows, key=lambda row: row.source_index)
+            ordered = main_rows
 
         for sequence, row in enumerate(ordered, start=1):
             row.seq = sequence
@@ -126,6 +272,49 @@ class Renumberer:
             else:
                 i += 1
         logger.info("spec_sorted units=%d", moved)
+
+    def sort_by_component(self, doc: BomDocument) -> None:
+        """任意清单通用排序：面别 -> 器件类型 -> 参数值升序 -> 封装升序。
+
+        以「主供行 + 其后的替代料」为一个整体移动，替代料始终跟随主供。
+        线路板固定排在各面最前；识别不到类型的行排到最后并保持原相对顺序。
+        """
+        rows = doc.rows
+        units: List[List[int]] = []
+        index = 0
+        while index < len(rows):
+            if rows[index].row_type is not RowType.MAIN:
+                index += 1
+                continue
+            end = index + 1
+            while end < len(rows) and rows[end].row_type is not RowType.MAIN:
+                end += 1
+            units.append(list(range(index, end)))
+            index = end
+
+        def unit_key(unit: List[int]) -> tuple:
+            row = rows[unit[0]]
+            name = str(row.name or "")
+            board = 0 if "线路板" in name else 1
+            return (
+                row.side.rank,
+                board,
+                _type_rank(name),
+                _param_value(name, row.spec),
+                _package_rank(row.spec),
+                row.source_index,
+            )
+
+        units.sort(key=unit_key)
+        ordered: List[object] = []
+        for unit in units:
+            ordered.extend(rows[position] for position in unit)
+        included = {position for unit in units for position in unit}
+        for position, row in enumerate(rows):
+            if position not in included:
+                ordered.append(row)
+        doc.rows[:] = ordered
+        logger.info("component_sorted units=%d", len(units))
 
     def recompute_qty(self, doc: BomDocument) -> None:
         """用量 = 位号数；替代行置 0。"""
