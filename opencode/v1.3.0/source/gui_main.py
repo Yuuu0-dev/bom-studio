@@ -221,6 +221,10 @@ def invoke(api: GuiApi, name: str, args: Sequence[Any]) -> Any:
         return api.initial()
     if name == "builtin_sources":
         return api.builtin_sources()
+    if name == "resolve_file":
+        return api.resolve_file(str(_arg(args, 0, "") or ""), _arg(args, 1, 0))
+    if name == "ping":
+        return {"ok": True, "message": "pong"}
     return {"ok": False, "message": f"未知接口：{name}"}
 
 
