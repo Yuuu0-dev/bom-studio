@@ -1,6 +1,6 @@
 # BOM Studio · 通用 BOM 清单整理工具
 
-> 工程代号：`bomstudio` ｜ 建立：2026-12-05 ｜ 当前版本：v1.0.1（双环境通用版 · GUI 面板版，待验收）
+> 工程代号：`bomstudio` ｜ 建立：2026-12-05 ｜ 当前版本：v1.4.2（双环境通用版 · 任意 BOM 通用识别）
 
 ## 一句话介绍
 
@@ -24,9 +24,9 @@
 | 正反面识别 | 标题行优先 → 备注辅助 → PCB 层兜底 |
 | 多格式拖入 | `.xls` / `.xlsx`，按魔数识别，文件名前后空格不影响 |
 
-## 快速开始（v1.0.1 双环境通用包 · GUI 面板版）
+## 快速开始（v1.4.2 双环境通用包 · GUI 面板版）
 
-**解压 `BOMStudio_v1.0.1_双环境通用版.zip` 后保持目录结构完整，不要单独搬走 exe。**
+**解压 `BOMStudio_v1.4.2_win64.zip` 后保持目录结构完整，不要单独搬走 exe。**
 
 | 用法 | 操作 | 适用环境 |
 |---|---|---|
@@ -35,7 +35,6 @@
 | 拖入整理（脚本） | 把 `.xls/.xlsx` 拖到 `拖入整理.bat` 图标上，结果在 `out/` | 全部 |
 | 命令行 | `BOMStudio.exe --cli 材料清单.xls --out 输出目录` | 全部 |
 | 直接调白名单 Python | `runtime\python.exe support\main.py --cli 材料清单.xls --out out` | 全部 |
-| 单文件 exe（备用） | `optional\BOMStudio_v1.0.1_win64.exe --cli ...` | **仅未加密设备** |
 
 启动器 `BOMStudio.exe` 自身**绝不读取表格文件**：它用标准库起一个只绑定 `127.0.0.1`
 的本地 HTTP 服务，再用系统浏览器的 `--app=` 模式打开无地址栏 / 无标签页的独立窗口
@@ -63,7 +62,7 @@ bom_studio/
 ├── app/                            源码（领域核心 / 导出 / UI / CLI）
 ├── main.py                         源码入口（GUI / --cli / --version）
 ├── build.spec                      单文件 exe（未加密备用）打包配置
-├── portable/                       ★ v1.0.1 双环境通用包打包源
+├── portable/                       ★ v1.4.2 双环境通用包打包源
 │   ├── BOMStudio.exe                顶层启动器（console=False，只开面板不读表格）
 │   ├── launcher.py / launcher.spec  启动器入口与打包配置
 │   ├── gui_api.py / gui_main.py     面板 API 与本地 HTTP / 浏览器 --app 启动
