@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """BOM Studio 图形面板主程序（方案 A：本地 HTTP + 系统浏览器 app 模式）。
 
 双击 ``BOMStudio.exe`` 后的完整链路：
@@ -219,6 +219,12 @@ def invoke(api: GuiApi, name: str, args: Sequence[Any]) -> Any:
         return api.version()
     if name == "initial":
         return api.initial()
+    if name == "builtin_sources":
+        return api.builtin_sources()
+    if name == "resolve_file":
+        return api.resolve_file(str(_arg(args, 0, "") or ""), _arg(args, 1, 0))
+    if name == "ping":
+        return {"ok": True, "message": "pong"}
     return {"ok": False, "message": f"未知接口：{name}"}
 
 
@@ -421,6 +427,8 @@ def run_panel(server: PanelHTTPServer, state: PanelState, serve_only: bool) -> i
             if serve_only:
                 continue
             now = time.time()
+            if browser_process is not None and browser_process.poll() is not None:
+                break
             if not browser_started:
                 # 浏览器没起来但消息框已提示，保留服务让用户手动访问。
                 if now - state.started_at > NO_BROWSER_TIMEOUT_SECONDS:
@@ -470,7 +478,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     version = read_version(root)
 
     if args.version:
-        text = f"BOM Studio {version} · 双环境通用版（GUI 面板版）"
+        text = f"BOM Studio v{version}"
         safe_print(text)
         append_log(root, "launcher_cli.log", [f"[{datetime.now().isoformat(timespec='seconds')}] {text}"])
         return 0
