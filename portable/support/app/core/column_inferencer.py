@@ -87,20 +87,50 @@ class ColumnInferencer:
         used: set[int] = set()
 
         # 关键列按"独特性最强"依次抢占，避免一列被两个角色同时占用。
-        for role in ("REF_DES", "CODE", "QTY"):
+        # 只有位号/用量在任何清单里必然存在；编码列允许缺失（Cadence 导出无料号）。
+        for role in ("REF_DES", "QTY"):
             best = self._pick(scores, used, role, required=True)
             used.add(best.index)
             cmap.index_by_role[role] = best.index
             cmap.confidence[role] = round(best.combined(role), 4)
 
-        seq_pick = self._pick_optional(scores, used, "SEQ")
-        if seq_pick is not None:
-            used.add(seq_pick.index)
-            cmap.index_by_role["SEQ"] = seq_pick.index
-            cmap.confidence["SEQ"] = round(seq_pick.combined("SEQ"), 4)
+        # 第二轮：表头精确命中的列优先占位，防止「子件规格」被 PARAM 内容评分抢走。
+        # 只有 alias_strength>=0.99 的精确同名才算，弱包含不算。
+        for role in (
+            "CODE", "SEQ", "PARAM", "PACKAGE", "UNIT",
+            "NAME", "SPEC", "NOTE", "SIDE_HINT", "EXTRA",
+        ):
+            exact = [
+                item for item in scores
+                if item.index not in used
+                and item.alias_role == role
+                and item.alias_strength >= 0.99
+            ]
+            if exact:
+                best = max(exact, key=lambda item: item.combined(role))
+                used.add(best.index)
+                cmap.index_by_role[role] = best.index
+                cmap.confidence[role] = round(best.combined(role), 4)
 
-        # 文本类列：别名优先，其次按内容分布（单位短、规格含数字、名称多汉字、备注兜底）。
-        for role in ("UNIT", "NAME", "SPEC", "NOTE", "SIDE_HINT", "EXTRA"):
+        # 编码列：可选，内容推断，且必须排除封装列（0603C/SOD-123 这类像编码实为封装）。
+        if "CODE" not in cmap.index_by_role:
+            code_pick = self._pick_code(scores, used, values, data_rows)
+            if code_pick is not None:
+                used.add(code_pick.index)
+                cmap.index_by_role["CODE"] = code_pick.index
+                cmap.confidence["CODE"] = round(code_pick.combined("code"), 4)
+
+        if "SEQ" not in cmap.index_by_role:
+            seq_pick = self._pick_optional(scores, used, "SEQ")
+            if seq_pick is not None:
+                used.add(seq_pick.index)
+                cmap.index_by_role["SEQ"] = seq_pick.index
+                cmap.confidence["SEQ"] = round(seq_pick.combined("SEQ"), 4)
+
+        # 第三轮：其余没有精确表头的列，按内容形态补齐。
+        for role in ("PARAM", "PACKAGE", "UNIT", "NAME", "SPEC", "NOTE", "SIDE_HINT", "EXTRA"):
+            if role in cmap.index_by_role:
+                continue
             pick = self._pick_text(scores, used, role, values, data_rows)
             if pick is not None:
                 used.add(pick.index)
@@ -164,13 +194,17 @@ class ColumnInferencer:
         text = re.sub(r"[\s_\-()（）:：]+", "", text)
         if not text:
             return "", 0.0
+        # 第一轮只认精确同名：Footprint 必须命中 PACKAGE，不能被 FootprintRef 的
+        # 子串规则抢成 REF_DES；LibRef 同理不能被 Ref 抢走。
         for role, aliases in COLUMN_ALIASES.items():
             for alias in aliases:
                 candidate = re.sub(r"[\s_\-()（）:：]+", "", alias.lower())
-                if not candidate:
-                    continue
-                if text == candidate:
+                if candidate and text == candidate:
                     return role, 1.0
+        # 第二轮才允许包含匹配，作为弱提示。
+        for role, aliases in COLUMN_ALIASES.items():
+            for alias in aliases:
+                candidate = re.sub(r"[\s_\-()（）:：]+", "", alias.lower())
                 if len(candidate) >= 2 and (candidate in text or text in candidate):
                     return role, 0.65
         return "", 0.0
@@ -178,7 +212,7 @@ class ColumnInferencer:
     def _is_negative_qty_header(self, header_text: str) -> bool:
         """序号/编码/单价/坐标等列硬降权，不能当用量。"""
         alias_role, _ = self._alias(header_text)
-        if alias_role in ("SEQ", "CODE", "EXTRA", "SIDE_HINT"):
+        if alias_role in ("SEQ", "CODE", "EXTRA", "SIDE_HINT", "PARAM", "PACKAGE"):
             return True
         text = unicodedata.normalize("NFKC", str(header_text or "")).lower()
         text = re.sub(r"[\s_\-()（）]+", "", text)
@@ -377,6 +411,101 @@ class ColumnInferencer:
             return None
         return ranked[0]
 
+    # ---------- 内容形态判定（通用识别用） ----------
+    _PACKAGE_SIZE_RE = re.compile(r"(0201|0402|0603|0805|1206|1210|1812|2010|2512)")
+    _PACKAGE_FAMILY_RE = re.compile(
+        r"SOD|SOT|SOIC|SOP|SSOP|TSSOP|MSOP|QFN|QFP|LQFP|BGA|DIP|DFN|PLCC|LCC|"
+        r"TO-?\d{2,3}|SMA|SMB|SMC|HC-?49|DO-?\d{2,3}|USB|RJ45",
+        re.IGNORECASE,
+    )
+    _NAME_WORD_RE = re.compile(
+        r"电容|电阻|电感|磁珠|二极管|三极管|MOS|桥堆|整流桥|芯片|集成|晶振|"
+        r"蜂鸣器|继电器|插座|接插件|连接器|端子|开关|保险丝|电池|电位器|变压器|模块|"
+        r"Capacitor|Resistor|Inductor|Diode|Transistor|Bridge|Relay|Connector|"
+        r"Socket|Crystal|Oscillator|Buzzer|Bell|Battery|Fuse|Switch|Potentiometer|"
+        r"Transformer|Module|LibRef|"
+        r"\b(?:CAP|RES|DIO|IND|CON|SW|RLY|XTAL|BUZ|IC)\b",
+        re.IGNORECASE,
+    )
+    _UNIT_TOKENS = {
+        "只", "个", "片", "件", "套", "条", "米", "台", "颗", "组", "对", "卷", "根",
+        "PCS", "PC", "PCS.", "U", "UNIT", "SET", "M", "KG", "G",
+    }
+
+    @staticmethod
+    def _package_of(text: str) -> str:
+        """从单元格提取封装代号：0603C / C0603 / SOD-123 / SOT-23 / DIP-8。"""
+        raw = unicodedata.normalize("NFKC", str(text or "")).strip()
+        if not raw:
+            return ""
+        compact = re.sub(r"[\s\-_./]", "", raw).upper()
+        match = ColumnInferencer._PACKAGE_SIZE_RE.search(compact)
+        if match:
+            return match.group(1)
+        match = ColumnInferencer._PACKAGE_FAMILY_RE.search(raw.upper())
+        if match:
+            return re.sub(r"\s+", "", match.group(0).upper())
+        return ""
+
+    @staticmethod
+    def _looks_like_package(cell: str) -> bool:
+        return bool(ColumnInferencer._package_of(cell))
+
+    @staticmethod
+    def _looks_like_param(cell: str) -> bool:
+        """参数值形态：EIA 三位码、带单位数值、纯数值参数。"""
+        text = unicodedata.normalize("NFKC", str(cell or "")).strip()
+        if not text:
+            return False
+        if re.fullmatch(r"\d{3}", text):
+            return True
+        if re.fullmatch(r"\d+(?:\.\d+)?\s*(?:p|n|u|μ|m)?f", text, re.IGNORECASE):
+            return True
+        if re.fullmatch(r"\d+(?:\.\d+)?\s*(?:p|n|u|μ|m)?h", text, re.IGNORECASE):
+            return True
+        if re.fullmatch(r"\d+(?:\.\d+)?\s*(?:r|k|m)?(?:ω|Ω|ohm)?", text, re.IGNORECASE):
+            return True
+        if re.fullmatch(r"\d+(?:\.\d+)?\s*(?:v|a|w|ma|mv|kw|kω)", text, re.IGNORECASE):
+            return True
+        return False
+
+    @staticmethod
+    def _looks_like_unit_value(cell: str) -> bool:
+        return str(cell or "").strip().upper() in ColumnInferencer._UNIT_TOKENS
+
+    def _pick_code(
+        self,
+        scores: List[_ColumnScores],
+        used: set[int],
+        values: List[List[str]],
+        data_rows: List[int],
+    ) -> Optional[_ColumnScores]:
+        """编码列（可选）：必须排除封装/名称/参数等列，避免 0603C 被当成料号。"""
+        candidates: List[_ColumnScores] = []
+        blocked_alias = ("PACKAGE", "NAME", "PARAM", "SPEC", "UNIT", "NOTE", "SIDE_HINT", "EXTRA")
+        for item in scores:
+            if item.index in used:
+                continue
+            if item.alias_role in blocked_alias:
+                continue
+            cells = [
+                values[row][item.index] if item.index < len(values[row]) else ""
+                for row in data_rows
+            ]
+            non_empty = [cell for cell in cells if cell]
+            if not non_empty:
+                continue
+            package_ratio = sum(1 for cell in non_empty if self._looks_like_package(cell)) / len(non_empty)
+            if package_ratio >= 0.4:
+                continue
+            candidates.append(item)
+        if not candidates:
+            return None
+        ranked = sorted(candidates, key=lambda item: (-item.combined("code"), item.index))
+        if ranked[0].combined("code") < FEATURE_THRESHOLD:
+            return None
+        return ranked[0]
+
     def _pick_text(
         self,
         scores: List[_ColumnScores],
@@ -393,19 +522,48 @@ class ColumnInferencer:
         def rank(item: _ColumnScores) -> Tuple[float, int]:
             base = item.combined("text")
             if item.alias_role == role:
-                base += 0.2
+                base += 0.25
             cells = [
                 values[row][item.index] if item.index < len(values[row]) else ""
                 for row in data_rows
             ]
             non_empty = [cell for cell in cells if cell]
-            avg_len = sum(len(cell) for cell in non_empty) / max(1, len(non_empty))
-            if role == "UNIT":
-                base += 0.25 if avg_len <= 3 else -0.2
-            elif role == "SPEC":
-                base += 0.12 * sum(1 for cell in non_empty if re.search(r"\d", cell)) / max(1, len(non_empty))
+            total = max(1, len(non_empty))
+            if role == "PARAM":
+                ratio = sum(1 for cell in non_empty if self._looks_like_param(cell)) / total
+                base += 0.35 * ratio
+                if item.alias_role == "PARAM":
+                    base += 0.25
+                if item.alias_role in ("PACKAGE", "NAME", "UNIT", "NOTE"):
+                    base -= 0.15
+            elif role == "PACKAGE":
+                ratio = sum(1 for cell in non_empty if self._looks_like_package(cell)) / total
+                base += 0.50 * ratio
+                if item.alias_role == "PACKAGE":
+                    base += 0.30
+                if item.alias_role in ("CODE", "NAME", "UNIT"):
+                    base -= 0.15
+            elif role == "UNIT":
+                ratio = sum(1 for cell in non_empty if self._looks_like_unit_value(cell)) / total
+                base += 0.45 * ratio - 0.30 * (1.0 - ratio)
+                if item.alias_role == "UNIT":
+                    base += 0.25
+                # 非单位列硬门限：内容不像单位就不分配，避免吞掉 Description/LibRef。
+                if ratio < 0.5 and item.alias_role != "UNIT":
+                    return (999.0, item.index)
             elif role == "NAME":
-                base += 0.12 * sum(1 for cell in non_empty if re.search(r"[\u4e00-\u9fff]", cell)) / max(1, len(non_empty))
+                ratio = sum(1 for cell in non_empty if self._NAME_WORD_RE.search(cell)) / total
+                base += 0.40 * ratio
+                if item.alias_role == "NAME":
+                    base += 0.25
+            elif role == "SPEC":
+                ratio = sum(1 for cell in non_empty if re.search(r"\d", cell)) / total
+                base += 0.20 * ratio
+                if item.alias_role == "SPEC":
+                    base += 0.25
+                # 规格列不得吞掉名称/参数/封装/编码列（Cadence 的 LibRef 常像规格）。
+                if item.alias_role in ("NAME", "PARAM", "PACKAGE", "UNIT", "CODE", "REF_DES"):
+                    return (999.0, item.index)
             elif role == "NOTE":
                 base -= 0.05
             return (-base, item.index)
