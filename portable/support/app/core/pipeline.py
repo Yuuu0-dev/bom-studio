@@ -105,12 +105,13 @@ class BomStudioService:
             },
         )
 
+        # 先按「器件类型 → 参数值升序 → 封装升序」分组排序，替代料跟随主供；
+        # 再按最终行序重排序号，保证序号与清单顺序一致。
+        Renumberer().sort_by_component(document)
         if self.options.renumber:
             Renumberer().renumber(document)
         if self.options.qty_recompute:
             Renumberer().recompute_qty(document)
-        # 问题2：同规格族内按数值升序（100Ω→120Ω→220Ω），替代料跟随主供。
-        Renumberer().sort_by_spec_value(document)
 
         _emit(progress, "validate", 85, "正在校验序号与用量")
         warnings: List[Dict[str, Any]] = []
@@ -181,8 +182,9 @@ class BomStudioService:
         stats = {"enabled": 0, "l1": 0, "l2": 0, "l3": 0, "l4": 0}
         stock_path = str(getattr(self.options, "stock_path", "") or "").strip()
         catalog_path = str(getattr(self.options, "catalog_path", "") or "").strip()
-        if not stock_path and not catalog_path:
-            return stats
+        # 即使没有现存量/仓库表，也要走第 4 级基本类型兜底：
+        # 任意清单都要能把英文 Description、Cadence Comment/Footprint 规范成
+        # 「子件名称 + 子件规格」，不能原样输出 Capacitor / 104 / 0603C。
         try:
             from app.core.format_detector import FormatDetector
             from app.core.sheet_reader import SheetReader
@@ -208,7 +210,10 @@ class BomStudioService:
         for row in rows:
             if row.row_type not in (RowType.MAIN, RowType.ALT):
                 continue
-            result = match_material(row.code, row.name, row.spec, stock, catalog)
+            result = match_material(
+                row.code, row.name, row.spec, stock, catalog,
+                hint=self._refdes_hint(row.refdes_text),
+            )
             # 只覆盖名称/规格；编码保持源值不动。
             row.name = result.name
             row.spec = result.spec
@@ -297,7 +302,18 @@ class BomStudioService:
             if seq_col is not None and (index, seq_col) in filled_coords:
                 seq_text_source = ""
             name = cell("NAME")
+            param = cell("PARAM")
+            package = cell("PACKAGE")
             spec = cell("SPEC")
+            # 参数值与封装合并进子件规格：Cadence 的 Comment/Footprint 分列，
+            # 输出只有一列规格，必须把「参数值-封装」拼回去，且不重复封装。
+            if not spec:
+                spec = param
+            if package:
+                spec_key = re.sub(r"[\s\-_./]", "", spec).upper()
+                package_key = re.sub(r"[\s\-_./]", "", package).upper()
+                if package_key and package_key not in spec_key:
+                    spec = f"{spec}-{package}" if spec else package
             note = self._clean_note(cell("NOTE"))
 
             if self._is_repeated_header(code, refdes_text):
@@ -306,6 +322,11 @@ class BomStudioService:
             if not is_board and self._is_pseudo_row(refdes_text, code, name, note):
                 continue
             if not any((code, refdes_text, name, spec)):
+                continue
+            # 非物料标记行（MARK 点 / QC / ROHS / LOGO / 高压标识 / 版本丝印二维码）
+            # 不是可采购元器件，保留会污染「子件名称」并出现“贴片元件”。
+            if not is_board and self._is_non_material_marker(refdes_text, name, spec):
+                skipped_invalid += 1
                 continue
 
             # 合并单元格可能把"序号"数字填进位号列：纯数字不算位号，归一为空。
@@ -356,6 +377,12 @@ class BomStudioService:
             row.is_multilayer = index in multilayer
             rows.append(row)
         return rows, skipped_invalid
+
+    @staticmethod
+    def _refdes_hint(refdes_text: str) -> str:
+        """取位号前缀作为器件类型提示：R11,R37 -> R；C1-C9 -> C。"""
+        match = re.match(r"^\s*([A-Za-z]+)", str(refdes_text or ""))
+        return match.group(1) if match else ""
 
     @staticmethod
     def _looks_like_refdes_code(code: str) -> bool:
@@ -445,6 +472,30 @@ class BomStudioService:
             output_dir = self.options.output_dir or DEFAULT_OUTPUT_DIR
             target = Path(output_dir) / filename
         return str(target)
+
+    # 非物料标记行的位号前缀：测试点/标记/质检/环保/LOGO/高压/版本丝印。
+    _NON_MATERIAL_PREFIXES = {
+        "TP", "MARK", "QC", "ROHS", "LOGO", "FID",
+        "HV", "HIGHVOLTAGE", "TIP", "QRCODE", "LABEL",
+    }
+    _NON_MATERIAL_KEYWORDS = (
+        "MARK点", "对准标志", "版本丝印", "QRCODE", "LOGO",
+        "HIGHVOLTAGE", "HIGH VOLTAGE", "测试点",
+    )
+
+    @classmethod
+    def _is_non_material_marker(cls, refdes_text: str, name: str, spec: str) -> bool:
+        """判断是否为非物料标记行（不是可采购元器件）。
+
+        只按位号前缀或明确的标记关键词判断，避免误伤真实器件；
+        板子信息行（单板尺寸/FR-4）不在此列，由 ``_is_board_row`` 单独处理。
+        """
+        match = re.match(r"^\s*([A-Za-z]+)", str(refdes_text or ""))
+        prefix = match.group(1).upper() if match else ""
+        if prefix in cls._NON_MATERIAL_PREFIXES:
+            return True
+        text = " ".join((str(name or ""), str(spec or ""))).upper()
+        return any(keyword in text for keyword in cls._NON_MATERIAL_KEYWORDS)
 
     @staticmethod
     def _is_repeated_header(code: str, refdes_text: str) -> bool:
