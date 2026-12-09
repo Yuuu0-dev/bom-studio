@@ -18,6 +18,8 @@ from typing import Any, Dict, List, Optional
 from app.config import (
     FIRST_DATA_ROW,
     FORMULA_HEADERS,
+    HIDDEN_COMPENSATION_COLUMN,
+    HIDDEN_COMPENSATION_HEADER,
     SHEET_NAME,
     STANDARD_HEADERS,
     V11_HEADERS,
@@ -47,17 +49,10 @@ class BomWriter:
     """BOM 写出器。"""
 
     def write_v11(self, doc: BomDocument, path: str, meta: Dict[str, Any] | None = None) -> str:
-        """v1.1 标准输出：严格 8 列、无面别、用量整数、替代料纵向合并。
+        """v1.3.0 标准 8 列输出：完整复刻 2631 样本样式 + D 列公式联动 + A/B 面分段。
 
-        列序（对齐规范清单样本）：
-            A 序号 | B 代号 | C 子件编码 | D 基本用量 | E 计量单位
-            F 子件名称 | G 子件规格 | H 备注
-        规则：
-            - 前 2 行元信息（公司/文件编号/版本），第 3 行表头，第 4 行起数据；
-            - 主供行占序号与用量；替代料行序号/代号/用量/单位留空，名称/规格/编码各写各的；
-            - 主供与其紧随的替代料在 A/B/D/E 列纵向合并（对齐样本 54 个合并区）；
-            - 基本用量输出整数（去小数点，N6）；
-            - 面别不写入任何可见列（N5），仅保留在 doc 内部供分段。
+        可见列仍严格 8 列：序号/代号/子件编码/基本用量/计量单位/子件名称/子件规格/备注。
+        隐藏列 I 保存区间补偿，D 列基本用量为随代号自动重算的公式。
         """
         target = str(path or "").strip()
         if not target.lower().endswith(".xlsx"):
@@ -80,112 +75,181 @@ class BomWriter:
         worksheet = workbook.active
         worksheet.title = SHEET_NAME
 
-        # 元信息 2 行：优先用外部（规范清单）传入的写法，缺省给通用值。
+        thin = BorderSide(style="thin", color="808080")
+        border = Border(left=thin, right=thin, top=thin, bottom=thin)
+        white = PatternFill("solid", fgColor="FFFFFFFF")
+        font_meta = Font(name="WPS灵秀黑", size=12)
+        font_data = Font(name="宋体", size=11)
+
+        def _style(cell: Any, font: Font, hor: str = "center", wrap: bool = True) -> None:
+            cell.font = font
+            cell.fill = white
+            cell.border = border
+            cell.alignment = Alignment(horizontal=hor, vertical="center", wrap_text=wrap)
+
+        def _triple(row: int, a: str, b: str, c: str, font: Font) -> None:
+            worksheet.cell(row=row, column=1, value=a)
+            worksheet.cell(row=row, column=4, value=b)
+            worksheet.cell(row=row, column=6, value=c)
+            worksheet.merge_cells(start_row=row, start_column=1, end_row=row, end_column=3)
+            worksheet.merge_cells(start_row=row, start_column=4, end_row=row, end_column=5)
+            worksheet.merge_cells(start_row=row, start_column=6, end_row=row, end_column=8)
+            for col in range(1, 9):
+                _style(worksheet.cell(row=row, column=col), font,
+                       hor=("left" if col in (2, 6) else "center"))
+            worksheet.row_dimensions[row].height = 28
+
         company = str(info.get("company", "技术文件"))
         drawing = str(info.get("drawing", Path(doc.source_path).stem))
         version = str(info.get("version", ""))
         doc_no = str(info.get("doc_no", ""))
         page = str(info.get("page", "第1页共1页"))
-        worksheet.cell(row=1, column=1, value=company)
-        if doc_no:
-            worksheet.cell(row=1, column=5, value=f"文件编号：{doc_no}")
-        worksheet.cell(row=2, column=1, value=drawing)
-        if version:
-            worksheet.cell(row=2, column=4, value=f"版本：{version}")
-        worksheet.cell(row=2, column=6, value=page)
+
+        # 第 1 行元信息 + 第 2 行 A 面标题（对齐 2631 样本 0/1 行）
+        _triple(1, company, f"版本：{version}", f"文件编号：{doc_no}", font_meta)
+        _triple(2, f"{drawing}（A面）\n材料清单(满足ROHS要求)", "修改码：00", f"页码：{page}", font_meta)
 
         header_row = FIRST_DATA_ROW - 1  # 3
-        header_fill = PatternFill("solid", fgColor="D9E1F2")
-        thin = BorderSide(style="thin", color="808080")
-        border = Border(left=thin, right=thin, top=thin, bottom=thin)
         for col_index, title in enumerate(V11_HEADERS, start=1):
             cell = worksheet.cell(row=header_row, column=col_index, value=title)
-            cell.font = Font(bold=True)
-            cell.fill = header_fill
-            cell.alignment = Alignment(horizontal="center", vertical="center")
-            cell.border = border
+            _style(cell, font_meta, hor="left" if col_index in (2, 6, 7) else "center")
+        worksheet.row_dimensions[header_row].height = 28
+        worksheet.cell(row=header_row, column=9, value=HIDDEN_COMPENSATION_HEADER)
+        worksheet.column_dimensions[HIDDEN_COMPENSATION_COLUMN].hidden = True
 
-        # 数据行：按"主供 + 其后续替代料"分块，每块在 A/B/D/E 列纵向合并一次。
-        first_data_row = FIRST_DATA_ROW
-        merge_ranges: List[tuple] = []      # (col, start_row, end_row)
-        block_start: Optional[int] = None   # 当前块主供行（1-based）
-        block_end: Optional[int] = None     # 当前块最后一行（含替代料）
-        for offset, row in enumerate(doc.rows):
-            r = first_data_row + offset
+        token_formula = (
+            'IF(TRIM(B{r})="",0,'
+            'LEN(TRIM(B{r}))-LEN(SUBSTITUTE('
+            'SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(TRIM(B{r}),",",""),'
+            '"，","")," ",""),"　",""))+1)'
+        )
+        seq_formula = '=IF(TRIM(B{r})="","",COUNTIF($B${first}:B{r},"<>"))'
+        qty_formula = '=IF(TRIM(B{r})="","",' + token_formula + '+${col}{r})'
+
+        current = FIRST_DATA_ROW
+        first_data_row = current
+        block_start: Optional[int] = None
+        block_end: Optional[int] = None
+        last_side: Any = None
+        merge_ranges: List[tuple] = []
+
+        def _close_block() -> None:
+            nonlocal block_start, block_end
+            if block_start is not None and block_end is not None and block_end > block_start:
+                for col in V11_MERGE_COLUMNS:
+                    merge_ranges.append((col, block_start, block_end))
+            block_start = None
+            block_end = None
+
+        for row in doc.rows:
+            if last_side is not None and row.side is Side.B and last_side is not Side.B:
+                _close_block()
+                # B 面分段：元信息行 + 标题行（不重复表头，对齐样本）
+                _triple(current, company, f"版本：{version}", f"文件编号：{doc_no}", font_meta)
+                _triple(current + 1,
+                        f"{drawing}（B面）\n材料清单(满足ROHS要求)",
+                        "修改码：00", f"页码：{page}", font_meta)
+                current += 2
+            last_side = row.side
+
+            r = current
+            current += 1
             is_main = row.row_type is RowType.MAIN
-            qty_value: Any = ""
             if is_main:
-                qty_value = int(round(float(row.qty)))
-            # 问题2：序号用规范清单模板原公式，按代号列非空计数。
-            # Excel 中删/增任意行后自动连续（删掉某行代号即不再计数）。
-            seq_value: Any = (
-                f'=IF(B{r}="","",COUNTIF($B${first_data_row}:B{r},"<>"))' if is_main else ""
-            )
+                if row.name == "线路板" and not row.refdes_text.strip():
+                    qty_value: Any = int(round(float(row.qty))) if row.qty else 1
+                else:
+                    compensation = int(round(float(row.qty))) - ConstraintEngine._token_count(row.refdes_text)
+                    worksheet.cell(row=r, column=9, value=compensation)
+                    qty_value = qty_formula.format(r=r, first=first_data_row,
+                                                         col=HIDDEN_COMPENSATION_COLUMN)
+                seq_value: Any = seq_formula.format(r=r, first=first_data_row)
+                ref_value: Any = row.refdes_text
+                code_value: Any = row.code
+                unit_value: Any = row.unit
+            else:
+                seq_value = ""
+                ref_value = ""
+                qty_value = ""
+                code_value = row.code
+                unit_value = ""
+
+            note_value = row.note
+            if row.side is Side.B and "B面" not in str(note_value or ""):
+                note_value = "B面"
             values: List[Any] = [
-                seq_value,
-                row.refdes_text if is_main else "",
-                row.code,
-                qty_value,
-                row.unit,
-                row.name,
-                row.spec,
-                row.note,
+                seq_value, ref_value, code_value, qty_value,
+                unit_value, row.name, row.spec, note_value,
             ]
             for col_index, value in enumerate(values, start=1):
                 cell = worksheet.cell(row=r, column=col_index, value=value)
-                cell.alignment = Alignment(vertical="center", wrap_text=True)
-                cell.border = border
+                hor = {
+                    1: "center", 2: "left", 3: "center", 4: "center",
+                    5: "center", 6: "left", 7: "left", 8: "center",
+                }[col_index]
+                _style(cell, font_data, hor=hor, wrap=col_index in (2, 7, 8))
+
             if is_main:
-                # 遇到新主供：先把上一块封口（起点/终点不同才合并）。
-                if block_start is not None and block_end is not None and block_end > block_start:
-                    for col in V11_MERGE_COLUMNS:
-                        merge_ranges.append((col, block_start, block_end))
+                _close_block()
                 block_start = r
                 block_end = r
-            else:
-                # 替代料行：只把当前块终点往后推，不逐个合并。
-                if block_end is not None:
-                    block_end = r
+            elif block_end is not None:
+                block_end = r
 
-        # 最后一块封口。
-        if block_start is not None and block_end is not None and block_end > block_start:
-            for col in V11_MERGE_COLUMNS:
-                merge_ranges.append((col, block_start, block_end))
+        _close_block()
         for col, start, end in merge_ranges:
             rng = f"{get_column_letter(col)}{start}:{get_column_letter(col)}{end}"
             try:
                 worksheet.merge_cells(rng)
-            except Exception:  # noqa: BLE001 - 合并失败不影响数据
+            except Exception:  # noqa: BLE001
                 logger.warning("v11_merge_failed range=%s", rng)
 
-        last_data_row = first_data_row + len(doc.rows) - 1
-        # 签字行（对齐样本末行）。
-        signature_row = last_data_row + 1
-        worksheet.merge_cells(
-            start_row=signature_row, start_column=1, end_row=signature_row, end_column=8
-        )
-        worksheet.cell(row=signature_row, column=1, value="编制：                校核：")
+        last_data_row = current - 1
 
-        widths = {"A": 8, "B": 42, "C": 14, "D": 10, "E": 9, "F": 20, "G": 52, "H": 12}
+        # 更改记录行 + 签字行（对齐样本 78/79 行）
+        change_row = current
+        worksheet.cell(row=change_row, column=1, value="更改标记：")
+        worksheet.cell(row=change_row, column=3, value="数量")
+        worksheet.cell(row=change_row, column=6, value="更改单号")
+        worksheet.cell(row=change_row, column=7, value="签名")
+        worksheet.cell(row=change_row, column=8, value="日期")
+        worksheet.merge_cells(start_row=change_row, start_column=1, end_row=change_row, end_column=2)
+        worksheet.merge_cells(start_row=change_row, start_column=3, end_row=change_row, end_column=5)
+        for col in range(1, 9):
+            _style(worksheet.cell(row=change_row, column=col), font_data, hor="center")
+
+        signature_row = change_row + 1
+        worksheet.cell(row=signature_row, column=1,
+                       value="编制：                    校核：                    复核：                    审核：                    批准：")
+        worksheet.merge_cells(start_row=signature_row, start_column=1,
+                              end_row=signature_row, end_column=8)
+        for col in range(1, 9):
+            _style(worksheet.cell(row=signature_row, column=col), font_data, hor="center")
+
+        widths = {"A": 8, "B": 24, "C": 14, "D": 10, "E": 9,
+                  "F": 18, "G": 52, "H": 14}
         for letter, width in widths.items():
             worksheet.column_dimensions[letter].width = width
         worksheet.freeze_panes = f"C{first_data_row}"
         worksheet.auto_filter.ref = f"A{header_row}:H{last_data_row}"
+        workbook.calculation.fullCalcOnLoad = True
         workbook.properties.title = APP_TITLE
-        workbook.properties.subject = "BOM 清单整理结果（v1.1 标准 8 列）"
+        workbook.properties.subject = "BOM 清单整理结果（v1.3.0 标准 8 列 / 2631 样式）"
 
         try:
             Path(target).parent.mkdir(parents=True, exist_ok=True)
             workbook.save(target)
         except Exception as exc:  # noqa: BLE001
-            raise AppError(ErrorCode.E5001_EXPORT_WRITE_FAILED, detail={"stage": "save_v11"}) from exc
+            raise AppError(ErrorCode.E5001_EXPORT_WRITE_FAILED,
+                           detail={"stage": "save_v11"}) from exc
         finally:
             try:
                 workbook.close()
             except Exception:  # noqa: BLE001
                 pass
 
-        logger.info("bom_written_v11 rows=%d cols=%d", len(doc.rows), len(V11_HEADERS))
+        logger.info("bom_written_v11 rows=%d cols=%d sections=%d",
+                    len(doc.rows), len(V11_HEADERS), 2)
         return target
 
     def write_static(self, doc: BomDocument, path: str) -> str:
